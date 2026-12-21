@@ -1,213 +1,115 @@
 /* =========================================================
-PAPPRITO ERP
-KITCHEN DISPLAY SYSTEM
-Dynamic ERP-Compatible Version
-========================================================= */
-
-(function () {
+   PAPPRITO
+   KITCHEN DISPLAY SYSTEM
+   assets/js/kitchen-display.js
+   ========================================================= */
 
 "use strict";
 
-
-/* =====================================================
-   PREVENT DUPLICATE INITIALIZATION
-====================================================== */
-
-if (window.PAPPRITO_KDS_LOADED) {
-    return;
-}
-
-window.PAPPRITO_KDS_LOADED = true;
-
-
-/* =====================================================
-   CONFIGURATION
-====================================================== */
+/* =========================================================
+   CONFIG
+   ========================================================= */
 
 const KDS_ORDERS_PATH = "orders";
 
-const ACTIVE_STATUSES = [
+const KDS_ACTIVE_STATUSES = [
     "New",
     "Confirmed",
     "Preparing",
     "Ready"
 ];
 
+const KDS_TERMINAL_STATUSES = [
+    "Completed",
+    "Cancelled"
+];
 
-/* =====================================================
+
+/* =========================================================
    STATE
-====================================================== */
+   ========================================================= */
 
 let kitchenOrders = [];
-
-let filteredKitchenOrders = [];
-
-let selectedStatus = "all";
-
-let selectedOrderType = "all";
-
-let ordersListener = null;
-
-let soundEnabled = true;
+let activeKdsStatus = "all";
+let activeKdsType = "all";
 
 let previousOrderIds = new Set();
+let isFirstKdsLoad = true;
 
-let firstLoad = true;
+let kitchenSoundEnabled = true;
+let kitchenAudioContext = null;
 
-let clockInterval = null;
+let kdsClockTimer = null;
+let kdsElapsedTimer = null;
 
-let elapsedInterval = null;
-
-let alertTimeout = null;
+let kdsInitialized = false;
 
 
-/* =====================================================
+/* =========================================================
    INITIALIZE
-====================================================== */
+   ========================================================= */
 
 function initializeKitchenDisplay() {
 
-    const grid =
-        document.getElementById(
-            "kdsOrdersGrid"
-        );
-
-
-    /*
-     * If Kitchen page is not currently inside
-     * the ERP content area, do not initialize.
-     */
-
-    if (!grid) {
+    if (kdsInitialized) {
         return;
     }
 
+    kdsInitialized = true;
 
-    cleanupIntervals();
+    bindKdsEvents();
 
-    bindEvents();
+    updateKdsClock();
 
-    updateClock();
-
-    clockInterval =
-        setInterval(
-            updateClock,
-            1000
-        );
-
-
-    updateElapsedTimers();
-
-    elapsedInterval =
-        setInterval(
-            updateElapsedTimers,
-            1000
-        );
-
-
-    loadOrders();
-
-}
-
-
-/* =====================================================
-   FIREBASE DATABASE
-====================================================== */
-
-function getDatabase() {
-
-    if (
-        typeof window.db !== "undefined" &&
-        window.db &&
-        typeof window.db.ref === "function"
-    ) {
-
-        return window.db;
-
-    }
-
-
-    if (
-        typeof db !== "undefined" &&
-        db &&
-        typeof db.ref === "function"
-    ) {
-
-        return db;
-
-    }
-
-
-    throw new Error(
-        "Firebase database is not available."
+    kdsClockTimer = setInterval(
+        updateKdsClock,
+        1000
     );
 
+    kdsElapsedTimer = setInterval(
+        updateElapsedTimes,
+        1000
+    );
+
+    loadKitchenOrders();
+
 }
 
 
-/* =====================================================
-   BIND EVENTS
-====================================================== */
+/* =========================================================
+   EVENTS
+   ========================================================= */
 
-function bindEvents() {
+function bindKdsEvents() {
 
     const statusTabs =
         document.querySelectorAll(
             ".kds-status-tab"
         );
 
+    statusTabs.forEach(function (tab) {
 
-    statusTabs.forEach(
-        function (button) {
+        tab.addEventListener(
+            "click",
+            function () {
 
-            /*
-             * Prevent duplicate listeners
-             */
+                statusTabs.forEach(
+                    function (item) {
+                        item.classList.remove("active");
+                    }
+                );
 
-            if (
-                button.dataset.kdsBound ===
-                "true"
-            ) {
-                return;
+                tab.classList.add("active");
+
+                activeKdsStatus =
+                    tab.dataset.status || "all";
+
+                renderKitchenOrders();
+
             }
+        );
 
-
-            button.dataset.kdsBound =
-                "true";
-
-
-            button.addEventListener(
-                "click",
-                function () {
-
-                    statusTabs.forEach(
-                        function (tab) {
-
-                            tab.classList.remove(
-                                "active"
-                            );
-
-                        }
-                    );
-
-
-                    button.classList.add(
-                        "active"
-                    );
-
-
-                    selectedStatus =
-                        button.dataset.status ||
-                        "all";
-
-
-                    applyFilters();
-
-                }
-            );
-
-        }
-    );
+    });
 
 
     const typeFilter =
@@ -215,27 +117,18 @@ function bindEvents() {
             "kdsTypeFilter"
         );
 
-
-    if (
-        typeFilter &&
-        typeFilter.dataset.kdsBound !==
-        "true"
-    ) {
-
-        typeFilter.dataset.kdsBound =
-            "true";
-
+    if (typeFilter) {
 
         typeFilter.addEventListener(
             "change",
             function () {
 
-                selectedOrderType =
-                    typeFilter.value ||
-                    "all";
+                activeKdsType =
+                    normalizeOrderType(
+                        typeFilter.value
+                    );
 
-
-                applyFilters();
+                renderKitchenOrders();
 
             }
         );
@@ -248,20 +141,15 @@ function bindEvents() {
             "btnRefreshKDS"
         );
 
-
-    if (
-        refreshButton &&
-        refreshButton.dataset.kdsBound !==
-        "true"
-    ) {
-
-        refreshButton.dataset.kdsBound =
-            "true";
-
+    if (refreshButton) {
 
         refreshButton.addEventListener(
             "click",
-            refreshOrders
+            function () {
+
+                loadKitchenOrders(true);
+
+            }
         );
 
     }
@@ -272,20 +160,11 @@ function bindEvents() {
             "btnKitchenSound"
         );
 
-
-    if (
-        soundButton &&
-        soundButton.dataset.kdsBound !==
-        "true"
-    ) {
-
-        soundButton.dataset.kdsBound =
-            "true";
-
+    if (soundButton) {
 
         soundButton.addEventListener(
             "click",
-            toggleSound
+            toggleKitchenSound
         );
 
     }
@@ -296,74 +175,150 @@ function bindEvents() {
             "btnFullscreenKDS"
         );
 
-
-    if (
-        fullscreenButton &&
-        fullscreenButton.dataset.kdsBound !==
-        "true"
-    ) {
-
-        fullscreenButton.dataset.kdsBound =
-            "true";
-
+    if (fullscreenButton) {
 
         fullscreenButton.addEventListener(
             "click",
-            toggleFullscreen
+            toggleKdsFullscreen
         );
 
     }
 
+
+    document.addEventListener(
+        "click",
+        handleKdsActionClick
+    );
+
 }
 
 
-/* =====================================================
-   LOAD ORDERS
-====================================================== */
+/* =========================================================
+   LOAD FIREBASE ORDERS
+   ========================================================= */
 
-function loadOrders() {
+function loadKitchenOrders(showLoading = false) {
+
+    const grid =
+        document.getElementById(
+            "kdsOrdersGrid"
+        );
+
+    if (showLoading && grid) {
+
+        grid.innerHTML = `
+            <div class="kds-loading-state">
+                <div class="kds-spinner"></div>
+                <h2>Refreshing Kitchen Orders</h2>
+                <p>Please wait...</p>
+            </div>
+        `;
+
+    }
+
+
+    if (
+        typeof firebase === "undefined"
+    ) {
+
+        showKdsAlert(
+            "Firebase SDK is not loaded.",
+            "error"
+        );
+
+        return;
+
+    }
+
+
+    if (
+        typeof db === "undefined" ||
+        !db ||
+        typeof db.ref !== "function"
+    ) {
+
+        showKdsAlert(
+            "Firebase database is not available.",
+            "error"
+        );
+
+        return;
+
+    }
+
 
     try {
 
-        const database =
-            getDatabase();
-
-
-        removeFirebaseListener();
-
-
-        ordersListener =
-            function (snapshot) {
-
-                processOrders(
-                    snapshot
-                );
-
-            };
-
-
-        database
-            .ref(KDS_ORDERS_PATH)
+        db.ref(KDS_ORDERS_PATH)
+            .off("value")
             .on(
                 "value",
-                ordersListener,
+                function (snapshot) {
+
+                    const data =
+                        snapshot.val() || {};
+
+                    const normalizedOrders = [];
+
+                    Object.keys(data).forEach(
+                        function (key) {
+
+                            const rawOrder =
+                                data[key];
+
+                            if (
+                                !rawOrder ||
+                                typeof rawOrder !== "object"
+                            ) {
+                                return;
+                            }
+
+                            normalizedOrders.push(
+                                normalizeKitchenOrder(
+                                    rawOrder,
+                                    key
+                                )
+                            );
+
+                        }
+                    );
+
+
+                    normalizedOrders.sort(
+                        function (a, b) {
+
+                            return (
+                                getOrderTimestamp(b) -
+                                getOrderTimestamp(a)
+                            );
+
+                        }
+                    );
+
+
+                    detectNewKitchenOrders(
+                        normalizedOrders
+                    );
+
+
+                    kitchenOrders =
+                        normalizedOrders;
+
+
+                    renderKitchenOrders();
+
+                },
                 function (error) {
 
                     console.error(
-                        "KDS Firebase Error:",
+                        "KDS Firebase error:",
                         error
                     );
 
-
-                    showAlert(
-                        "Unable to load kitchen orders: " +
-                        error.message,
+                    showKdsAlert(
+                        "Unable to load kitchen orders. " +
+                        (error.message || ""),
                         "error"
-                    );
-
-
-                    renderEmpty(
-                        "Unable to load kitchen orders."
                     );
 
                 }
@@ -372,13 +327,12 @@ function loadOrders() {
     } catch (error) {
 
         console.error(
-            "KDS Firebase Error:",
+            "KDS load error:",
             error
         );
 
-
-        showAlert(
-            error.message,
+        showKdsAlert(
+            "Unable to connect to the orders database.",
             "error"
         );
 
@@ -387,321 +341,293 @@ function loadOrders() {
 }
 
 
-/* =====================================================
-   PROCESS ORDERS
-====================================================== */
-
-function processOrders(snapshot) {
-
-    const orders = [];
-
-    const currentIds =
-        new Set();
-
-
-    snapshot.forEach(
-        function (child) {
-
-            const raw =
-                child.val() || {};
-
-
-            const order =
-                normalizeOrder(
-                    raw,
-                    child.key
-                );
-
-
-            if (!order) {
-                return;
-            }
-
-
-            if (
-                ACTIVE_STATUSES.includes(
-                    order.status
-                )
-            ) {
-
-                orders.push(order);
-
-                currentIds.add(
-                    order.firebaseKey
-                );
-
-            }
-
-        }
-    );
-
-
-    orders.sort(
-        function (a, b) {
-
-            return (
-                getTimestamp(b) -
-                getTimestamp(a)
-            );
-
-        }
-    );
-
-
-    /*
-     * Detect newly arrived orders.
-     */
-
-    if (!firstLoad) {
-
-        let hasNewOrder = false;
-
-
-        orders.forEach(
-            function (order) {
-
-                if (
-                    !previousOrderIds.has(
-                        order.firebaseKey
-                    )
-                ) {
-
-                    hasNewOrder = true;
-
-                }
-
-            }
-        );
-
-
-        if (
-            hasNewOrder &&
-            soundEnabled
-        ) {
-
-            playNotificationSound();
-
-        }
-
-    }
-
-
-    kitchenOrders =
-        orders;
-
-
-    previousOrderIds =
-        currentIds;
-
-
-    firstLoad = false;
-
-
-    updateStatistics();
-
-    applyFilters();
-
-}
-
-
-/* =====================================================
+/* =========================================================
    NORMALIZE ORDER
-====================================================== */
+   ========================================================= */
 
-function normalizeOrder(
-    raw,
+function normalizeKitchenOrder(
+    rawOrder,
     firebaseKey
 ) {
 
-    if (
-        !raw ||
-        typeof raw !== "object"
-    ) {
-
-        return null;
-
-    }
+    const rawStatus =
+        rawOrder.status ||
+        rawOrder.orderStatus ||
+        "New";
 
 
     const status =
-        normalizeStatus(
-            raw.status ||
-            raw.orderStatus ||
-            "New"
+        normalizeOrderStatus(
+            rawStatus
         );
+
+
+    const rawType =
+        rawOrder.orderType ||
+        rawOrder.type ||
+        "Takeout";
 
 
     const orderType =
         normalizeOrderType(
-            raw.orderType ||
-            raw.type ||
-            "Takeout"
+            rawType
+        );
+
+
+    let items =
+        rawOrder.items ||
+        rawOrder.cartItems ||
+        rawOrder.products ||
+        [];
+
+
+    if (!Array.isArray(items)) {
+
+        if (
+            typeof items === "object" &&
+            items !== null
+        ) {
+
+            items =
+                Object.keys(items)
+                    .map(function (key) {
+                        return items[key];
+                    });
+
+        } else {
+
+            items = [];
+
+        }
+
+    }
+
+
+    items =
+        items.map(
+            normalizeKitchenItem
         );
 
 
     return {
 
-        firebaseKey:
-            firebaseKey,
+        ...rawOrder,
+
+        firebaseKey: firebaseKey,
 
         id:
-            raw.id ||
-            raw.orderId ||
+            rawOrder.id ||
+            rawOrder.orderId ||
             firebaseKey,
 
         orderId:
-            raw.orderId ||
-            raw.id ||
+            rawOrder.orderId ||
+            rawOrder.id ||
             firebaseKey,
 
+        status: status,
+
+        orderStatus: status,
+
+        orderType: orderType,
+
         customerName:
-            raw.customerName ||
-            raw.customer ||
+            rawOrder.customerName ||
+            rawOrder.customer ||
+            rawOrder.name ||
             "Walk-in Customer",
 
         mobile:
-            raw.mobile ||
-            raw.phone ||
+            rawOrder.mobile ||
+            rawOrder.phone ||
             "",
 
         branch:
-            raw.branch ||
+            rawOrder.branch ||
             "",
 
-        orderType:
-            orderType,
-
         tableNumber:
-            raw.tableNumber ||
-            raw.table ||
+            rawOrder.tableNumber ||
+            rawOrder.table ||
             "",
 
         deliveryAddress:
-            raw.deliveryAddress ||
-            raw.address ||
+            rawOrder.deliveryAddress ||
+            rawOrder.address ||
             "",
 
         paymentMethod:
-            raw.paymentMethod ||
-            raw.payment ||
+            rawOrder.paymentMethod ||
+            rawOrder.payment ||
             "",
 
         notes:
-            raw.notes ||
-            raw.orderNotes ||
-            raw.note ||
+            rawOrder.notes ||
+            rawOrder.note ||
             "",
 
-        items:
-            normalizeItems(
-                raw.items
-            ),
-
-        subtotal:
-            Number(
-                raw.subtotal
-            ) || 0,
-
-        deliveryFee:
-            Number(
-                raw.deliveryFee
-            ) || 0,
-
-        total:
-            Number(
-                raw.total
-            ) || 0,
-
-        status:
-            status,
-
-        source:
-            raw.source ||
-            "PAPPRITO",
-
-        createdAt:
-            raw.createdAt ||
-            raw.timestamp ||
-            Date.now(),
-
-        timestamp:
-            raw.timestamp ||
-            raw.createdAt ||
-            Date.now()
+        items: items
 
     };
 
 }
 
 
-/* =====================================================
-   STATUS
-====================================================== */
+/* =========================================================
+   NORMALIZE ITEM
+   ========================================================= */
 
-function normalizeStatus(value) {
+function normalizeKitchenItem(item) {
 
-    const status =
-        String(value || "")
+    if (!item || typeof item !== "object") {
+
+        return {
+
+            name: String(item || "Item"),
+
+            quantity: 1,
+
+            description: "",
+
+            customization: null,
+
+            selectedDrink: null,
+
+            selectedAddons: []
+
+        };
+
+    }
+
+
+    let selectedAddons =
+        item.selectedAddons ||
+        item.addons ||
+        item.addOns ||
+        [];
+
+
+    if (!Array.isArray(selectedAddons)) {
+
+        if (
+            typeof selectedAddons === "object" &&
+            selectedAddons !== null
+        ) {
+
+            selectedAddons =
+                Object.keys(selectedAddons)
+                    .map(function (key) {
+                        return selectedAddons[key];
+                    });
+
+        } else {
+
+            selectedAddons = [];
+
+        }
+
+    }
+
+
+    return {
+
+        ...item,
+
+        name:
+            item.name ||
+            item.productName ||
+            item.title ||
+            "Unnamed Item",
+
+        quantity:
+            Math.max(
+                1,
+                Number(item.quantity) || 1
+            ),
+
+        description:
+            item.description ||
+            "",
+
+        customization:
+            item.customization ||
+            null,
+
+        selectedDrink:
+            item.selectedDrink ||
+            item.drink ||
+            null,
+
+        selectedAddons:
+            selectedAddons
+
+    };
+
+}
+
+
+/* =========================================================
+   STATUS NORMALIZATION
+   ========================================================= */
+
+function normalizeOrderStatus(status) {
+
+    const value =
+        String(status || "")
             .trim()
             .toLowerCase();
 
 
     if (
-        status === "new" ||
-        status === "pending"
+        value === "pending" ||
+        value === "new" ||
+        value === "received"
     ) {
-
         return "New";
-
     }
 
 
     if (
-        status === "confirmed" ||
-        status === "confirm"
+        value === "confirmed" ||
+        value === "confirm"
     ) {
-
         return "Confirmed";
-
     }
 
 
     if (
-        status === "preparing" ||
-        status === "prepare" ||
-        status === "in preparation"
+        value === "preparing" ||
+        value === "in preparation" ||
+        value === "processing"
     ) {
-
         return "Preparing";
-
     }
 
 
     if (
-        status === "ready"
+        value === "ready" ||
+        value === "ready for pickup" ||
+        value === "ready for delivery"
     ) {
-
         return "Ready";
-
     }
 
 
     if (
-        status === "completed"
+        value === "completed" ||
+        value === "complete" ||
+        value === "served"
     ) {
-
         return "Completed";
-
     }
 
 
     if (
-        status === "cancelled" ||
-        status === "canceled"
+        value === "cancelled" ||
+        value === "canceled" ||
+        value === "rejected"
     ) {
-
         return "Cancelled";
-
     }
 
 
@@ -710,406 +636,185 @@ function normalizeStatus(value) {
 }
 
 
-/* =====================================================
-   ORDER TYPE
-====================================================== */
+/* =========================================================
+   ORDER TYPE NORMALIZATION
+   ========================================================= */
 
-function normalizeOrderType(value) {
+function normalizeOrderType(type) {
 
-    const type =
-        String(value || "")
+    const value =
+        String(type || "")
             .trim()
             .toLowerCase();
 
 
     if (
-        type === "dine-in" ||
-        type === "dine in" ||
-        type === "dinein"
+        value === "dine-in" ||
+        value === "dine in" ||
+        value === "dinein"
     ) {
-
         return "Dine-in";
-
     }
 
 
     if (
-        type === "delivery" ||
-        type === "deliver"
+        value === "takeout" ||
+        value === "take-out" ||
+        value === "take out"
     ) {
+        return "Takeout";
+    }
 
+
+    if (
+        value === "delivery" ||
+        value === "deliver"
+    ) {
         return "Delivery";
-
     }
 
 
     if (
-        type === "online" ||
-        type === "online order"
+        value === "online" ||
+        value === "online order"
     ) {
-
         return "Online";
-
     }
 
 
-    return "Takeout";
+    return type || "Takeout";
 
 }
 
 
-/* =====================================================
-   NORMALIZE ITEMS
-====================================================== */
+/* =========================================================
+   NEW ORDER DETECTION
+   ========================================================= */
 
-function normalizeItems(items) {
+function detectNewKitchenOrders(
+    orders
+) {
 
-    if (!items) {
-        return [];
-    }
-
-
-    let list = [];
-
-
-    if (Array.isArray(items)) {
-
-        list = items;
-
-    } else if (
-        typeof items === "object"
-    ) {
-
-        list =
-            Object.keys(items).map(
-                function (key) {
-                    return items[key];
+    const currentIds =
+        new Set(
+            orders.map(
+                function (order) {
+                    return getOrderKey(order);
                 }
-            );
-
-    }
-
-
-    return list
-        .filter(
-            function (item) {
-
-                return (
-                    item &&
-                    typeof item === "object"
-                );
-
-            }
-        )
-        .map(
-            function (item) {
-
-                return {
-
-                    id:
-                        item.id ||
-                        item.productId ||
-                        "",
-
-                    productId:
-                        item.productId ||
-                        item.id ||
-                        "",
-
-                    name:
-                        item.name ||
-                        item.productName ||
-                        "Product",
-
-                    description:
-                        item.description ||
-                        "",
-
-                    quantity:
-                        Math.max(
-                            1,
-                            Number(
-                                item.quantity
-                            ) || 1
-                        ),
-
-                    unitPrice:
-                        Number(
-                            item.unitPrice ??
-                            item.price ??
-                            item.sellingPrice ??
-                            0
-                        ) || 0,
-
-                    price:
-                        Number(
-                            item.price ??
-                            item.unitPrice ??
-                            item.sellingPrice ??
-                            0
-                        ) || 0,
-
-                    customization:
-                        item.customization ||
-                        "",
-
-                    selectedDrink:
-                        normalizeDrink(
-                            item.selectedDrink
-                        ),
-
-                    selectedAddons:
-                        normalizeAddons(
-                            item.selectedAddons
-                        )
-
-                };
-
-            }
+            )
         );
 
-}
+
+    if (!isFirstKdsLoad) {
+
+        let newOrderFound = false;
 
 
-/* =====================================================
-   DRINK
-====================================================== */
-
-function normalizeDrink(drink) {
-
-    if (!drink) {
-        return null;
-    }
-
-
-    if (
-        typeof drink ===
-        "string"
-    ) {
-
-        return {
-
-            name: drink,
-
-            price: 0
-
-        };
-
-    }
-
-
-    return {
-
-        name:
-            drink.name ||
-            drink.productName ||
-            "Drink",
-
-        price:
-            Number(
-                drink.price ||
-                drink.unitPrice ||
-                0
-            ) || 0
-
-    };
-
-}
-
-
-/* =====================================================
-   ADD-ONS
-====================================================== */
-
-function normalizeAddons(addons) {
-
-    if (!addons) {
-        return [];
-    }
-
-
-    let list = [];
-
-
-    if (Array.isArray(addons)) {
-
-        list = addons;
-
-    } else if (
-        typeof addons === "object"
-    ) {
-
-        list =
-            Object.keys(addons).map(
-                function (key) {
-                    return addons[key];
-                }
-            );
-
-    }
-
-
-    return list
-        .filter(Boolean)
-        .map(
-            function (addon) {
-
-                if (
-                    typeof addon ===
-                    "string"
-                ) {
-
-                    return {
-
-                        name: addon,
-
-                        price: 0
-
-                    };
-
-                }
-
-
-                return {
-
-                    name:
-                        addon.name ||
-                        addon.productName ||
-                        "Add-on",
-
-                    price:
-                        Number(
-                            addon.price ||
-                            addon.unitPrice ||
-                            0
-                        ) || 0
-
-                };
-
-            }
-        );
-
-}
-
-
-/* =====================================================
-   FILTER
-====================================================== */
-
-function applyFilters() {
-
-    filteredKitchenOrders =
-        kitchenOrders.filter(
+        orders.forEach(
             function (order) {
 
-                const statusMatch =
-                    selectedStatus === "all" ||
-                    order.status ===
-                    selectedStatus;
+                const key =
+                    getOrderKey(order);
 
 
-                const typeMatch =
-                    selectedOrderType === "all" ||
-                    order.orderType ===
-                    selectedOrderType;
+                if (
+                    !previousOrderIds.has(key) &&
+                    isActiveKitchenOrder(order)
+                ) {
 
+                    newOrderFound = true;
 
-                return (
-                    statusMatch &&
-                    typeMatch
-                );
+                }
 
             }
         );
 
 
-    renderOrders(
-        filteredKitchenOrders
-    );
+        if (newOrderFound) {
+
+            playKitchenNotification();
+
+            showKdsAlert(
+                "New kitchen order received!",
+                "success"
+            );
+
+        }
+
+    }
+
+
+    previousOrderIds =
+        currentIds;
+
+    isFirstKdsLoad = false;
 
 }
 
 
-/* =====================================================
-   STATISTICS
-====================================================== */
+/* =========================================================
+   FILTER ORDERS
+   ========================================================= */
 
-function updateStatistics() {
+function getFilteredKitchenOrders() {
 
-    let confirmed = 0;
-
-    let preparing = 0;
-
-    let ready = 0;
-
-
-    kitchenOrders.forEach(
+    return kitchenOrders.filter(
         function (order) {
 
             if (
-                order.status ===
-                "Confirmed"
+                !isActiveKitchenOrder(order)
             ) {
-
-                confirmed++;
-
+                return false;
             }
 
 
             if (
-                order.status ===
-                "Preparing"
+                activeKdsStatus !== "all" &&
+                order.status !== activeKdsStatus
             ) {
-
-                preparing++;
-
+                return false;
             }
 
 
             if (
-                order.status ===
-                "Ready"
+                activeKdsType !== "all" &&
+                normalizeOrderType(
+                    order.orderType
+                ) !== activeKdsType
             ) {
-
-                ready++;
-
+                return false;
             }
+
+
+            return true;
 
         }
     );
 
-
-    setText(
-        "countAll",
-        kitchenOrders.length
-    );
+}
 
 
-    setText(
-        "countConfirmed",
-        confirmed
-    );
+/* =========================================================
+   ACTIVE ORDER
+   ========================================================= */
 
+function isActiveKitchenOrder(order) {
 
-    setText(
-        "countPreparing",
-        preparing
-    );
-
-
-    setText(
-        "countReady",
-        ready
+    return KDS_ACTIVE_STATUSES.includes(
+        order.status
     );
 
 }
 
 
-/* =====================================================
-   RENDER ORDERS
-====================================================== */
+/* =========================================================
+   RENDER
+   ========================================================= */
 
-function renderOrders(orders) {
+function renderKitchenOrders() {
+
+    updateKdsCounts();
+
 
     const grid =
         document.getElementById(
@@ -1122,11 +827,22 @@ function renderOrders(orders) {
     }
 
 
+    const orders =
+        getFilteredKitchenOrders();
+
+
     if (!orders.length) {
 
-        renderEmpty(
-            getEmptyMessage()
-        );
+        grid.innerHTML = `
+            <div class="kds-empty-state">
+                <div class="kds-empty-icon">🍽️</div>
+                <h2>No Kitchen Orders</h2>
+                <p>
+                    There are no active orders matching
+                    the selected filter.
+                </p>
+            </div>
+        `;
 
         return;
 
@@ -1136,40 +852,145 @@ function renderOrders(orders) {
     grid.innerHTML =
         orders
             .map(
-                createOrderCard
+                renderKitchenOrderCard
             )
             .join("");
-
-
-    bindCardButtons();
-
-    updateElapsedTimers();
 
 }
 
 
-/* =====================================================
-   ORDER CARD
-====================================================== */
+/* =========================================================
+   ORDER COUNTS
+   ========================================================= */
 
-function createOrderCard(order) {
+function updateKdsCounts() {
+
+    const all =
+        kitchenOrders.filter(
+            isActiveKitchenOrder
+        ).length;
+
+
+    const confirmed =
+        kitchenOrders.filter(
+            function (order) {
+                return order.status === "Confirmed";
+            }
+        ).length;
+
+
+    const preparing =
+        kitchenOrders.filter(
+            function (order) {
+                return order.status === "Preparing";
+            }
+        ).length;
+
+
+    const ready =
+        kitchenOrders.filter(
+            function (order) {
+                return order.status === "Ready";
+            }
+        ).length;
+
+
+    setElementText(
+        "countAll",
+        all
+    );
+
+    setElementText(
+        "countConfirmed",
+        confirmed
+    );
+
+    setElementText(
+        "countPreparing",
+        preparing
+    );
+
+    setElementText(
+        "countReady",
+        ready
+    );
+
+}
+
+
+/* =========================================================
+   ORDER CARD
+   ========================================================= */
+
+function renderKitchenOrderCard(order) {
 
     const statusClass =
-        order.status
-            .toLowerCase()
-            .replace(
-                /\s+/g,
-                "-"
-            );
+        "status-" +
+        order.status.toLowerCase();
+
+
+    const orderNumber =
+        order.orderId ||
+        order.id ||
+        "ORDER";
+
+
+    const elapsed =
+        formatElapsedTime(
+            getOrderTimestamp(order)
+        );
+
+
+    const itemsHtml =
+        order.items.length
+            ? order.items
+                .map(
+                    renderKitchenItem
+                )
+                .join("")
+            : `
+                <div class="kds-item">
+                    <div class="kds-item-content">
+                        <div class="kds-item-name">
+                            No items found
+                        </div>
+                    </div>
+                </div>
+            `;
+
+
+    const customerHtml =
+        escapeHtml(
+            order.customerName
+        );
+
+
+    const extraInfo =
+        renderOrderExtraInfo(
+            order
+        );
+
+
+    const noteHtml =
+        order.notes
+            ? `
+                <div class="kds-order-note">
+                    <strong>Note:</strong>
+                    ${escapeHtml(order.notes)}
+                </div>
+            `
+            : "";
+
+
+    const actionHtml =
+        renderOrderActions(order);
 
 
     return `
         <article
-            class="kds-order-card status-${escapeHtml(
-                statusClass
-            )}"
-            data-order-id="${escapeHtml(
-                order.firebaseKey
+            class="kds-order-card ${statusClass}"
+            data-order-id="${escapeAttribute(
+                getOrderKey(order)
             )}"
         >
 
@@ -1178,79 +999,38 @@ function createOrderCard(order) {
                 <div class="kds-order-top">
 
                     <div class="kds-order-number">
-
-                        <strong>
-                            #${escapeHtml(
-                                order.orderId
-                            )}
-                        </strong>
-
-                        <span class="kds-order-time">
-                            ${escapeHtml(
-                                formatDateTime(
-                                    getTimestamp(order)
-                                )
-                            )}
-                        </span>
-
+                        #${escapeHtml(orderNumber)}
                     </div>
 
-
-                    <span
-                        class="kds-status-badge ${escapeHtml(
-                            statusClass
-                        )}"
-                    >
-                        ${escapeHtml(
-                            order.status
-                        )}
-                    </span>
+                    <div class="kds-order-time">
+                        ${formatOrderTime(order)}
+                    </div>
 
                 </div>
 
 
-                <div class="kds-customer-info">
+                <span
+                    class="kds-status-badge ${statusClass}"
+                >
+                    ${escapeHtml(order.status)}
+                </span>
 
-                    <span
-                        class="kds-info-chip customer"
-                        title="${escapeHtml(
-                            order.customerName
-                        )}"
-                    >
-                        👤
-                        ${escapeHtml(
-                            order.customerName
-                        )}
-                    </span>
+            </div>
 
 
-                    <span class="kds-info-chip order-type">
+            <div class="kds-customer-info">
 
-                        ${getOrderTypeIcon(
-                            order.orderType
-                        )}
+                <span class="kds-info-chip customer">
+                    👤
+                    ${customerHtml}
+                </span>
 
-                        ${escapeHtml(
-                            order.orderType
-                        )}
+                <span class="kds-info-chip order-type">
+                    ${getOrderTypeIcon(order.orderType)}
+                    ${escapeHtml(order.orderType)}
+                </span>
 
-                    </span>
-
-
-                    ${
-                        order.tableNumber
-                            ? `
-                                <span class="kds-info-chip">
-                                    Table
-                                    ${escapeHtml(
-                                        order.tableNumber
-                                    )}
-                                </span>
-                            `
-                            : ""
-                    }
-
-                </div>
+                ${extraInfo}
 
             </div>
 
@@ -1258,63 +1038,22 @@ function createOrderCard(order) {
             <div class="kds-order-body">
 
                 <div class="kds-items-title">
-                    Order Items
+                    ORDER ITEMS
                 </div>
-
 
                 <div class="kds-item-list">
-
-                    ${
-                        order.items.length
-                            ? order.items
-                                .map(
-                                    createItemHtml
-                                )
-                                .join("")
-                            : `
-                                <div class="kds-item">
-                                    <div class="kds-item-name">
-                                        No item details
-                                    </div>
-                                </div>
-                            `
-                    }
-
+                    ${itemsHtml}
                 </div>
 
+                ${noteHtml}
 
-                ${
-                    order.notes
-                        ? `
-                            <div class="kds-order-note">
+                <div
+                    class="kds-elapsed"
+                    data-created="${getOrderTimestamp(order)}"
+                >
 
-                                <strong>
-                                    Special Instructions
-                                </strong>
-
-                                ${escapeHtml(
-                                    order.notes
-                                )}
-
-                            </div>
-                        `
-                        : ""
-                }
-
-
-                <div class="kds-elapsed">
-
-                    <span>
-                        Elapsed Time
-                    </span>
-
-                    <span
-                        class="kds-elapsed-time"
-                        data-created="${escapeHtml(
-                            getTimestamp(order)
-                        )}"
-                    >
-                        --
+                    <span class="kds-elapsed-time">
+                        ${elapsed}
                     </span>
 
                 </div>
@@ -1323,22 +1062,7 @@ function createOrderCard(order) {
 
 
             <div class="kds-order-footer">
-
-                ${getActionButton(order)}
-
-
-                <button
-                    type="button"
-                    class="kds-action-btn cancel"
-                    title="Cancel Order"
-                    data-action="cancel"
-                    data-order-id="${escapeHtml(
-                        order.firebaseKey
-                    )}"
-                >
-                    ✕
-                </button>
-
+                ${actionHtml}
             </div>
 
         </article>
@@ -1347,79 +1071,100 @@ function createOrderCard(order) {
 }
 
 
-/* =====================================================
+/* =========================================================
+   ORDER EXTRA INFO
+   ========================================================= */
+
+function renderOrderExtraInfo(order) {
+
+    let html = "";
+
+
+    if (order.tableNumber) {
+
+        html += `
+            <span class="kds-info-chip">
+                🪑
+                Table ${escapeHtml(
+                    order.tableNumber
+                )}
+            </span>
+        `;
+
+    }
+
+
+    if (
+        order.branch &&
+        order.orderType !== "Dine-in"
+    ) {
+
+        html += `
+            <span class="kds-info-chip">
+                📍
+                ${escapeHtml(order.branch)}
+            </span>
+        `;
+
+    }
+
+
+    if (
+        order.deliveryAddress &&
+        (
+            order.orderType === "Delivery" ||
+            order.orderType === "Online"
+        )
+    ) {
+
+        html += `
+            <span class="kds-info-chip">
+                🏠
+                ${escapeHtml(
+                    order.deliveryAddress
+                )}
+            </span>
+        `;
+
+    }
+
+
+    if (order.paymentMethod) {
+
+        html += `
+            <span class="kds-info-chip">
+                💳
+                ${escapeHtml(
+                    order.paymentMethod
+                )}
+            </span>
+        `;
+
+    }
+
+
+    return html;
+
+}
+
+
+/* =========================================================
    ITEM CARD
-====================================================== */
+   ========================================================= */
 
-function createItemHtml(item) {
+function renderKitchenItem(item) {
 
-    let customization = "";
-
-
-    if (item.selectedDrink) {
-
-        customization += `
-            <div class="kds-customization-row">
-
-                <strong>Drink:</strong>
-
-                ${escapeHtml(
-                    item.selectedDrink.name
-                )}
-
-            </div>
-        `;
-
-    }
+    const quantity =
+        Math.max(
+            1,
+            Number(item.quantity) || 1
+        );
 
 
-    if (
-        item.selectedAddons &&
-        item.selectedAddons.length
-    ) {
-
-        customization += `
-            <div class="kds-customization-row">
-
-                <strong>Add-ons:</strong>
-
-                ${item.selectedAddons
-                    .map(
-                        function (addon) {
-
-                            return escapeHtml(
-                                addon.name
-                            );
-
-                        }
-                    )
-                    .join(", ")}
-
-            </div>
-        `;
-
-    }
-
-
-    if (
-        item.customization &&
-        typeof item.customization ===
-        "string"
-    ) {
-
-        customization += `
-            <div class="kds-customization-row">
-
-                <strong>Option:</strong>
-
-                ${escapeHtml(
-                    item.customization
-                )}
-
-            </div>
-        `;
-
-    }
+    const customizationHtml =
+        renderCustomization(
+            item
+        );
 
 
     return `
@@ -1428,11 +1173,8 @@ function createItemHtml(item) {
             <div class="kds-item-main">
 
                 <div class="kds-item-qty">
-                    ${escapeHtml(
-                        item.quantity
-                    )}
+                    ${quantity}×
                 </div>
-
 
                 <div class="kds-item-content">
 
@@ -1441,7 +1183,6 @@ function createItemHtml(item) {
                             item.name
                         )}
                     </div>
-
 
                     ${
                         item.description
@@ -1455,20 +1196,11 @@ function createItemHtml(item) {
                             : ""
                     }
 
+                    ${customizationHtml}
+
                 </div>
 
             </div>
-
-
-            ${
-                customization
-                    ? `
-                        <div class="kds-customization">
-                            ${customization}
-                        </div>
-                    `
-                    : ""
-            }
 
         </div>
     `;
@@ -1476,45 +1208,157 @@ function createItemHtml(item) {
 }
 
 
-/* =====================================================
-   ACTION BUTTON
-====================================================== */
+/* =========================================================
+   CUSTOMIZATION
+   ========================================================= */
 
-function getActionButton(order) {
+function renderCustomization(item) {
 
-    if (
-        order.status ===
-        "New"
-    ) {
+    const rows = [];
 
-        return `
-            <button
-                type="button"
-                class="kds-action-btn prepare"
-                data-action="confirm"
-                data-order-id="${escapeHtml(
-                    order.firebaseKey
-                )}"
-            >
-                Confirm Order
-            </button>
-        `;
+
+    const drink =
+        item.selectedDrink ||
+        (
+            item.customization &&
+            item.customization.drink
+        );
+
+
+    if (drink) {
+
+        const drinkName =
+            typeof drink === "object"
+                ? (
+                    drink.name ||
+                    drink.productName ||
+                    drink.title ||
+                    "Selected Drink"
+                )
+                : drink;
+
+
+        rows.push(`
+            <div class="kds-customization-row">
+                <strong>Drink:</strong>
+                ${escapeHtml(
+                    drinkName
+                )}
+            </div>
+        `);
+
+    }
+
+
+    const addons =
+        item.selectedAddons ||
+        (
+            item.customization &&
+            (
+                item.customization.addons ||
+                item.customization.addOns
+            )
+        ) ||
+        [];
+
+
+    if (Array.isArray(addons)) {
+
+        addons.forEach(
+            function (addon) {
+
+                const addonName =
+                    typeof addon === "object"
+                        ? (
+                            addon.name ||
+                            addon.productName ||
+                            addon.title ||
+                            "Add-on"
+                        )
+                        : addon;
+
+
+                rows.push(`
+                    <div class="kds-customization-row">
+                        <strong>Add-on:</strong>
+                        ${escapeHtml(
+                            addonName
+                        )}
+                    </div>
+                `);
+
+            }
+        );
 
     }
 
 
     if (
-        order.status ===
-        "Confirmed"
+        item.customization &&
+        typeof item.customization === "object"
     ) {
 
-        return `
+        const customization =
+            item.customization;
+
+
+        if (
+            customization.size &&
+            !rows.some(
+                function (row) {
+                    return row.includes("Size:");
+                }
+            )
+        ) {
+
+            rows.push(`
+                <div class="kds-customization-row">
+                    <strong>Size:</strong>
+                    ${escapeHtml(
+                        customization.size
+                    )}
+                </div>
+            `);
+
+        }
+
+    }
+
+
+    if (!rows.length) {
+        return "";
+    }
+
+
+    return `
+        <div class="kds-customization">
+            ${rows.join("")}
+        </div>
+    `;
+
+}
+
+
+/* =========================================================
+   ACTION BUTTONS
+   ========================================================= */
+
+function renderOrderActions(order) {
+
+    let html = "";
+
+
+    if (
+        order.status === "New"
+    ) {
+
+        html += `
             <button
                 type="button"
                 class="kds-action-btn prepare"
-                data-action="prepare"
-                data-order-id="${escapeHtml(
-                    order.firebaseKey
+                data-kds-action="prepare"
+                data-order-id="${escapeAttribute(
+                    getOrderKey(order)
                 )}"
             >
                 Start Preparing
@@ -1524,18 +1368,37 @@ function getActionButton(order) {
     }
 
 
-    if (
-        order.status ===
-        "Preparing"
+    else if (
+        order.status === "Confirmed"
     ) {
 
-        return `
+        html += `
+            <button
+                type="button"
+                class="kds-action-btn prepare"
+                data-kds-action="prepare"
+                data-order-id="${escapeAttribute(
+                    getOrderKey(order)
+                )}"
+            >
+                Start Preparing
+            </button>
+        `;
+
+    }
+
+
+    else if (
+        order.status === "Preparing"
+    ) {
+
+        html += `
             <button
                 type="button"
                 class="kds-action-btn ready"
-                data-action="ready"
-                data-order-id="${escapeHtml(
-                    order.firebaseKey
+                data-kds-action="ready"
+                data-order-id="${escapeAttribute(
+                    getOrderKey(order)
                 )}"
             >
                 Mark Ready
@@ -1545,18 +1408,17 @@ function getActionButton(order) {
     }
 
 
-    if (
-        order.status ===
-        "Ready"
+    else if (
+        order.status === "Ready"
     ) {
 
-        return `
+        html += `
             <button
                 type="button"
                 class="kds-action-btn complete"
-                data-action="complete"
-                data-order-id="${escapeHtml(
-                    order.firebaseKey
+                data-kds-action="complete"
+                data-order-id="${escapeAttribute(
+                    getOrderKey(order)
                 )}"
             >
                 Complete Order
@@ -1566,379 +1428,429 @@ function getActionButton(order) {
     }
 
 
-    return "";
+    if (
+        order.status !== "Ready"
+    ) {
+
+        html += `
+            <button
+                type="button"
+                class="kds-action-btn cancel"
+                data-kds-action="cancel"
+                data-order-id="${escapeAttribute(
+                    getOrderKey(order)
+                )}"
+            >
+                Cancel
+            </button>
+        `;
+
+    }
+
+
+    return html;
 
 }
 
 
-/* =====================================================
-   BIND CARD BUTTONS
-====================================================== */
+/* =========================================================
+   HANDLE ACTIONS
+   ========================================================= */
 
-function bindCardButtons() {
+async function handleKdsActionClick(event) {
 
-    const buttons =
-        document.querySelectorAll(
-            ".kds-action-btn"
+    const button =
+        event.target.closest(
+            "[data-kds-action]"
         );
 
 
-    buttons.forEach(
-        function (button) {
-
-            button.addEventListener(
-                "click",
-                function () {
-
-                    const action =
-                        button.dataset.action;
+    if (!button) {
+        return;
+    }
 
 
-                    const orderId =
-                        button.dataset.orderId;
+    const action =
+        button.dataset.kdsAction;
 
 
-                    if (
-                        !action ||
-                        !orderId
-                    ) {
-
-                        return;
-
-                    }
+    const orderId =
+        button.dataset.orderId;
 
 
-                    if (
-                        action ===
-                        "cancel"
-                    ) {
-
-                        cancelOrder(
-                            orderId
-                        );
-
-                        return;
-
-                    }
+    if (!action || !orderId) {
+        return;
+    }
 
 
-                    if (
-                        action ===
-                        "confirm"
-                    ) {
-
-                        updateOrderStatus(
-                            orderId,
-                            "Confirmed"
-                        );
-
-                        return;
-
-                    }
+    if (
+        button.disabled
+    ) {
+        return;
+    }
 
 
-                    if (
-                        action ===
-                        "prepare"
-                    ) {
+    button.disabled = true;
 
-                        updateOrderStatus(
-                            orderId,
-                            "Preparing"
-                        );
-
-                        return;
-
-                    }
-
-
-                    if (
-                        action ===
-                        "ready"
-                    ) {
-
-                        updateOrderStatus(
-                            orderId,
-                            "Ready"
-                        );
-
-                        return;
-
-                    }
-
-
-                    if (
-                        action ===
-                        "complete"
-                    ) {
-
-                        updateOrderStatus(
-                            orderId,
-                            "Completed"
-                        );
-
-                    }
-
-                }
-            );
-
-        }
-    );
-
-}
-
-
-/* =====================================================
-   UPDATE STATUS
-====================================================== */
-
-async function updateOrderStatus(
-    firebaseKey,
-    newStatus
-) {
 
     try {
 
-        const database =
-            getDatabase();
+        if (
+            action === "prepare"
+        ) {
+
+            await updateKitchenOrderStatus(
+                orderId,
+                "Preparing"
+            );
+
+        }
 
 
-        await database
-            .ref(
-                `${KDS_ORDERS_PATH}/${firebaseKey}`
-            )
-            .update({
+        else if (
+            action === "ready"
+        ) {
 
-                status:
-                    newStatus,
+            await updateKitchenOrderStatus(
+                orderId,
+                "Ready"
+            );
 
-                orderStatus:
-                    newStatus,
-
-                updatedAt:
-                    Date.now()
-
-            });
+        }
 
 
-        showAlert(
-            `Order updated to ${newStatus}.`,
-            "success"
-        );
+        else if (
+            action === "complete"
+        ) {
+
+            await updateKitchenOrderStatus(
+                orderId,
+                "Completed"
+            );
+
+        }
+
+
+        else if (
+            action === "cancel"
+        ) {
+
+            const confirmed =
+                window.confirm(
+                    "Are you sure you want to cancel this order?"
+                );
+
+
+            if (!confirmed) {
+                return;
+            }
+
+
+            await updateKitchenOrderStatus(
+                orderId,
+                "Cancelled"
+            );
+
+        }
 
     } catch (error) {
 
         console.error(
-            "Status update failed:",
+            "KDS action error:",
             error
         );
 
-
-        showAlert(
-            "Unable to update order: " +
-            error.message,
+        showKdsAlert(
+            error.message ||
+            "Unable to update order.",
             "error"
         );
+
+    } finally {
+
+        button.disabled = false;
 
     }
 
 }
 
 
-/* =====================================================
-   CANCEL ORDER
-====================================================== */
+/* =========================================================
+   UPDATE ORDER STATUS
+   ========================================================= */
 
-async function cancelOrder(
-    firebaseKey
+async function updateKitchenOrderStatus(
+    orderId,
+    newStatus
 ) {
 
+    if (
+        typeof db === "undefined" ||
+        !db
+    ) {
+
+        throw new Error(
+            "Firebase database is not available."
+        );
+
+    }
+
+
     const order =
-        kitchenOrders.find(
-            function (item) {
-
-                return (
-                    item.firebaseKey ===
-                    firebaseKey
-                );
-
-            }
+        findKitchenOrder(
+            orderId
         );
 
 
     if (!order) {
-        return;
-    }
 
-
-    const confirmed =
-        window.confirm(
-            "Cancel order #" +
-            order.orderId +
-            "?"
+        throw new Error(
+            "Order could not be found."
         );
 
-
-    if (!confirmed) {
-        return;
     }
 
 
-    await updateOrderStatus(
-        firebaseKey,
-        "Cancelled"
+    const firebaseKey =
+        order.firebaseKey ||
+        order.id ||
+        order.orderId;
+
+
+    if (!firebaseKey) {
+
+        throw new Error(
+            "Firebase order key is missing."
+        );
+
+    }
+
+
+    const updates = {
+
+        status: newStatus,
+
+        orderStatus: newStatus,
+
+        updatedAt:
+            Date.now(),
+
+        kitchenUpdatedAt:
+            Date.now()
+
+    };
+
+
+    await db
+        .ref(
+            `${KDS_ORDERS_PATH}/${firebaseKey}`
+        )
+        .update(updates);
+
+
+    showKdsAlert(
+        `Order ${order.orderId || order.id} → ${newStatus}`,
+        "success"
     );
 
 }
 
 
-/* =====================================================
-   REFRESH
-====================================================== */
+/* =========================================================
+   FIND ORDER
+   ========================================================= */
 
-async function refreshOrders() {
+function findKitchenOrder(orderId) {
 
-    try {
+    return kitchenOrders.find(
+        function (order) {
 
-        const database =
-            getDatabase();
-
-
-        const snapshot =
-            await database
-                .ref(
-                    KDS_ORDERS_PATH
-                )
-                .once("value");
-
-
-        /*
-         * Do not trigger new-order sound
-         * during manual refresh.
-         */
-
-        const oldFirstLoad =
-            firstLoad;
-
-
-        processOrders(
-            snapshot
-        );
-
-
-        firstLoad =
-            oldFirstLoad;
-
-
-        showAlert(
-            "Kitchen orders refreshed.",
-            "success"
-        );
-
-    } catch (error) {
-
-        console.error(
-            "Refresh failed:",
-            error
-        );
-
-
-        showAlert(
-            "Refresh failed: " +
-            error.message,
-            "error"
-        );
-
-    }
-
-}
-
-
-/* =====================================================
-   SOUND
-====================================================== */
-
-function toggleSound() {
-
-    soundEnabled =
-        !soundEnabled;
-
-
-    const button =
-        document.getElementById(
-            "btnKitchenSound"
-        );
-
-
-    if (button) {
-
-        button.classList.toggle(
-            "muted",
-            !soundEnabled
-        );
-
-
-        button.textContent =
-            soundEnabled
-                ? "🔔"
-                : "🔕";
-
-    }
-
-
-    if (soundEnabled) {
-
-        playNotificationSound();
-
-    }
-
-}
-
-
-function playNotificationSound() {
-
-    const audio =
-        document.getElementById(
-            "kdsNotificationSound"
-        );
-
-
-    if (!audio) {
-        return;
-    }
-
-
-    try {
-
-        audio.currentTime = 0;
-
-
-        const promise =
-            audio.play();
-
-
-        if (
-            promise &&
-            typeof promise.catch ===
-            "function"
-        ) {
-
-            promise.catch(
-                function () {
-                    /*
-                     Browser may block
-                     automatic playback.
-                    */
-                }
+            return (
+                getOrderKey(order) ===
+                String(orderId)
             );
 
         }
+    );
+
+}
+
+
+/* =========================================================
+   ORDER KEY
+   ========================================================= */
+
+function getOrderKey(order) {
+
+    return String(
+        order.firebaseKey ||
+        order.id ||
+        order.orderId ||
+        ""
+    );
+
+}
+
+
+/* =========================================================
+   ORDER TIMESTAMP
+   ========================================================= */
+
+function getOrderTimestamp(order) {
+
+    const possibleValues = [
+
+        order.createdAt,
+
+        order.timestamp,
+
+        order.orderDate,
+
+        order.date,
+
+        order.updatedAt
+
+    ];
+
+
+    for (
+        let i = 0;
+        i < possibleValues.length;
+        i++
+    ) {
+
+        const value =
+            possibleValues[i];
+
+
+        if (
+            value === undefined ||
+            value === null ||
+            value === ""
+        ) {
+            continue;
+        }
+
+
+        const timestamp =
+            parseTimestamp(
+                value
+            );
+
+
+        if (timestamp > 0) {
+            return timestamp;
+        }
+
+    }
+
+
+    return Date.now();
+
+}
+
+
+/* =========================================================
+   PARSE TIMESTAMP
+   ========================================================= */
+
+function parseTimestamp(value) {
+
+    if (
+        typeof value === "number"
+    ) {
+
+        return value < 10000000000
+            ? value * 1000
+            : value;
+
+    }
+
+
+    if (
+        value instanceof Date
+    ) {
+
+        return value.getTime();
+
+    }
+
+
+    if (
+        typeof value === "string"
+    ) {
+
+        const numeric =
+            Number(value);
+
+
+        if (
+            !Number.isNaN(numeric) &&
+            numeric > 0
+        ) {
+
+            return numeric < 10000000000
+                ? numeric * 1000
+                : numeric;
+
+        }
+
+
+        const parsed =
+            Date.parse(value);
+
+
+        if (!Number.isNaN(parsed)) {
+            return parsed;
+        }
+
+    }
+
+
+    return 0;
+
+}
+
+
+/* =========================================================
+   FORMAT ORDER TIME
+   ========================================================= */
+
+function formatOrderTime(order) {
+
+    const timestamp =
+        getOrderTimestamp(
+            order
+        );
+
+
+    if (!timestamp) {
+        return "--:--";
+    }
+
+
+    try {
+
+        return new Intl.DateTimeFormat(
+            undefined,
+            {
+                hour: "2-digit",
+                minute: "2-digit"
+            }
+        ).format(
+            new Date(timestamp)
+        );
 
     } catch (error) {
 
-        console.warn(
-            "Sound unavailable:",
-            error
+        return new Date(
+            timestamp
+        ).toLocaleTimeString(
+            [],
+            {
+                hour: "2-digit",
+                minute: "2-digit"
+            }
         );
 
     }
@@ -1946,11 +1858,164 @@ function playNotificationSound() {
 }
 
 
-/* =====================================================
-   CLOCK
-====================================================== */
+/* =========================================================
+   ELAPSED TIME
+   ========================================================= */
 
-function updateClock() {
+function formatElapsedTime(timestamp) {
+
+    const created =
+        Number(timestamp);
+
+
+    if (
+        !created ||
+        Number.isNaN(created)
+    ) {
+
+        return "00:00";
+
+    }
+
+
+    let seconds =
+        Math.floor(
+            (Date.now() - created) /
+            1000
+        );
+
+
+    if (seconds < 0) {
+        seconds = 0;
+    }
+
+
+    const hours =
+        Math.floor(
+            seconds / 3600
+        );
+
+
+    seconds %=
+        3600;
+
+
+    const minutes =
+        Math.floor(
+            seconds / 60
+        );
+
+
+    seconds %=
+        60;
+
+
+    if (hours > 0) {
+
+        return (
+            String(hours).padStart(2, "0") +
+            ":" +
+            String(minutes).padStart(2, "0") +
+            ":" +
+            String(seconds).padStart(2, "0")
+        );
+
+    }
+
+
+    return (
+        String(minutes).padStart(2, "0") +
+        ":" +
+        String(seconds).padStart(2, "0")
+    );
+
+}
+
+
+/* =========================================================
+   UPDATE ELAPSED TIMES
+   ========================================================= */
+
+function updateElapsedTimes() {
+
+    const elapsedElements =
+        document.querySelectorAll(
+            ".kds-elapsed[data-created]"
+        );
+
+
+    elapsedElements.forEach(
+        function (element) {
+
+            const timestamp =
+                Number(
+                    element.dataset.created
+                );
+
+
+            const timeElement =
+                element.querySelector(
+                    ".kds-elapsed-time"
+                );
+
+
+            if (!timeElement) {
+                return;
+            }
+
+
+            timeElement.textContent =
+                formatElapsedTime(
+                    timestamp
+                );
+
+
+            const elapsedSeconds =
+                Math.floor(
+                    (
+                        Date.now() -
+                        timestamp
+                    ) / 1000
+                );
+
+
+            element.classList.remove(
+                "warning",
+                "danger"
+            );
+
+
+            if (
+                elapsedSeconds >= 1800
+            ) {
+
+                element.classList.add(
+                    "danger"
+                );
+
+            }
+
+            else if (
+                elapsedSeconds >= 900
+            ) {
+
+                element.classList.add(
+                    "warning"
+                );
+
+            }
+
+        }
+    );
+
+}
+
+
+/* =========================================================
+   CLOCK
+   ========================================================= */
+
+function updateKdsClock() {
 
     const clock =
         document.getElementById(
@@ -1969,405 +2034,199 @@ function updateClock() {
 
     clock.textContent =
         now.toLocaleTimeString(
-            "en-US",
+            [],
             {
                 hour: "2-digit",
                 minute: "2-digit",
-                second: "2-digit",
-                hour12: true
+                second: "2-digit"
             }
         );
 
 }
 
 
-/* =====================================================
-   ELAPSED TIME
-====================================================== */
+/* =========================================================
+   SOUND
+   ========================================================= */
 
-function updateElapsedTimers() {
+function toggleKitchenSound() {
 
-    const elements =
-        document.querySelectorAll(
-            ".kds-elapsed-time"
+    kitchenSoundEnabled =
+        !kitchenSoundEnabled;
+
+
+    updateKitchenSoundButton();
+
+
+    if (kitchenSoundEnabled) {
+
+        playKitchenNotification();
+
+    }
+
+}
+
+
+function updateKitchenSoundButton() {
+
+    const button =
+        document.getElementById(
+            "btnKitchenSound"
         );
 
 
-    elements.forEach(
-        function (element) {
-
-            const timestamp =
-                Number(
-                    element.dataset.created
-                );
+    if (!button) {
+        return;
+    }
 
 
-            if (!timestamp) {
+    button.textContent =
+        kitchenSoundEnabled
+            ? "🔔"
+            : "🔕";
+
+
+    button.title =
+        kitchenSoundEnabled
+            ? "Kitchen notification sound: ON"
+            : "Kitchen notification sound: OFF";
+
+}
+
+
+/* =========================================================
+   KITCHEN NOTIFICATION SOUND
+   ========================================================= */
+
+function playKitchenNotification() {
+
+    if (!kitchenSoundEnabled) {
+        return;
+    }
+
+
+    try {
+
+        if (!kitchenAudioContext) {
+
+            const AudioContext =
+                window.AudioContext ||
+                window.webkitAudioContext;
+
+
+            if (!AudioContext) {
                 return;
             }
 
 
-            element.textContent =
-                formatElapsed(
-                    timestamp
-                );
-
-
-            const seconds =
-                Math.floor(
-                    (
-                        Date.now() -
-                        timestamp
-                    ) / 1000
-                );
-
-
-            element.classList.remove(
-                "warning",
-                "danger"
-            );
-
-
-            if (
-                seconds >=
-                30 * 60
-            ) {
-
-                element.classList.add(
-                    "danger"
-                );
-
-            } else if (
-                seconds >=
-                15 * 60
-            ) {
-
-                element.classList.add(
-                    "warning"
-                );
-
-            }
+            kitchenAudioContext =
+                new AudioContext();
 
         }
-    );
-
-}
-
-
-function formatElapsed(timestamp) {
-
-    const difference =
-        Math.max(
-            0,
-            Date.now() -
-            Number(timestamp)
-        );
-
-
-    const totalSeconds =
-        Math.floor(
-            difference / 1000
-        );
-
-
-    const hours =
-        Math.floor(
-            totalSeconds / 3600
-        );
-
-
-    const minutes =
-        Math.floor(
-            (
-                totalSeconds % 3600
-            ) / 60
-        );
-
-
-    const seconds =
-        totalSeconds % 60;
-
-
-    if (hours > 0) {
-
-        return (
-            hours +
-            "h " +
-            String(minutes)
-                .padStart(2, "0") +
-            "m"
-        );
-
-    }
-
-
-    return (
-        String(minutes)
-            .padStart(2, "0") +
-        ":" +
-        String(seconds)
-            .padStart(2, "0")
-    );
-
-}
-
-
-/* =====================================================
-   TIMESTAMP
-====================================================== */
-
-function getTimestamp(order) {
-
-    const value =
-        order.createdAt ||
-        order.timestamp;
-
-
-    if (
-        typeof value ===
-        "object" &&
-        value !== null &&
-        typeof value.toMillis ===
-        "function"
-    ) {
-
-        return value.toMillis();
-
-    }
-
-
-    if (
-        typeof value ===
-        "string"
-    ) {
-
-        const parsed =
-            Date.parse(value);
 
 
         if (
-            !Number.isNaN(parsed)
+            kitchenAudioContext.state ===
+            "suspended"
         ) {
 
-            return parsed;
+            kitchenAudioContext.resume();
 
         }
 
-    }
+
+        const now =
+            kitchenAudioContext.currentTime;
 
 
-    const numeric =
-        Number(value);
+        const oscillator =
+            kitchenAudioContext.createOscillator();
 
 
-    if (
-        Number.isFinite(
-            numeric
-        ) &&
-        numeric > 0
-    ) {
-
-        return numeric;
-
-    }
+        const gain =
+            kitchenAudioContext.createGain();
 
 
-    return Date.now();
-
-}
-
-
-/* =====================================================
-   DATE
-====================================================== */
-
-function formatDateTime(timestamp) {
-
-    return new Date(
-        Number(timestamp)
-    ).toLocaleString(
-        "en-US",
-        {
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit"
-        }
-    );
-
-}
+        oscillator.type =
+            "sine";
 
 
-/* =====================================================
-   ORDER TYPE ICON
-====================================================== */
-
-function getOrderTypeIcon(type) {
-
-    switch (type) {
-
-        case "Dine-in":
-            return "🍽️";
-
-        case "Delivery":
-            return "🛵";
-
-        case "Online":
-            return "🌐";
-
-        default:
-            return "🥡";
-
-    }
-
-}
+        oscillator.frequency.setValueAtTime(
+            660,
+            now
+        );
 
 
-/* =====================================================
-   EMPTY STATE
-====================================================== */
+        oscillator.frequency.setValueAtTime(
+            880,
+            now + 0.12
+        );
 
-function getEmptyMessage() {
 
-    if (
-        selectedStatus !==
-        "all"
-    ) {
+        gain.gain.setValueAtTime(
+            0.0001,
+            now
+        );
 
-        return (
-            "No " +
-            selectedStatus.toLowerCase() +
-            " orders at the moment."
+
+        gain.gain.exponentialRampToValueAtTime(
+            0.15,
+            now + 0.02
+        );
+
+
+        gain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            now + 0.35
+        );
+
+
+        oscillator.connect(
+            gain
+        );
+
+
+        gain.connect(
+            kitchenAudioContext.destination
+        );
+
+
+        oscillator.start(
+            now
+        );
+
+
+        oscillator.stop(
+            now + 0.35
+        );
+
+    } catch (error) {
+
+        console.warn(
+            "Kitchen sound unavailable:",
+            error
         );
 
     }
 
-
-    if (
-        selectedOrderType !==
-        "all"
-    ) {
-
-        return (
-            "No " +
-            selectedOrderType +
-            " orders at the moment."
-        );
-
-    }
-
-
-    return "No active kitchen orders.";
-
 }
 
 
-function renderEmpty(message) {
-
-    const grid =
-        document.getElementById(
-            "kdsOrdersGrid"
-        );
-
-
-    if (!grid) {
-        return;
-    }
-
-
-    grid.innerHTML = `
-        <div class="kds-empty-state">
-
-            <div class="kds-empty-icon">
-                🍳
-            </div>
-
-            <h2>
-                Kitchen is Clear
-            </h2>
-
-            <p>
-                ${escapeHtml(message)}
-            </p>
-
-        </div>
-    `;
-
-}
-
-
-/* =====================================================
-   ALERT
-====================================================== */
-
-function showAlert(
-    message,
-    type
-) {
-
-    const alert =
-        document.getElementById(
-            "kdsAlert"
-        );
-
-
-    if (!alert) {
-        return;
-    }
-
-
-    clearTimeout(
-        alertTimeout
-    );
-
-
-    alert.hidden = false;
-
-
-    alert.className =
-        "kds-alert " +
-        (type || "");
-
-
-    alert.textContent =
-        message;
-
-
-    alertTimeout =
-        setTimeout(
-            function () {
-
-                if (alert) {
-                    alert.hidden = true;
-                }
-
-            },
-            3500
-        );
-
-}
-
-
-/* =====================================================
+/* =========================================================
    FULLSCREEN
-====================================================== */
+   ========================================================= */
 
-async function toggleFullscreen() {
+async function toggleKdsFullscreen() {
 
     try {
 
-        if (
-            !document.fullscreenElement
-        ) {
+        if (!document.fullscreenElement) {
 
-            await document
-                .documentElement
-                .requestFullscreen();
+            await document.documentElement.requestFullscreen();
 
         } else {
 
-            await document
-                .exitFullscreen();
+            await document.exitFullscreen();
 
         }
 
@@ -2380,163 +2239,96 @@ async function toggleFullscreen() {
 
     }
 
-
-    updateFullscreenButton();
-
 }
 
 
-function updateFullscreenButton() {
+/* =========================================================
+   ALERT
+   ========================================================= */
 
-    const button =
+function showKdsAlert(
+    message,
+    type = "success"
+) {
+
+    const alertBox =
         document.getElementById(
-            "btnFullscreenKDS"
+            "kdsAlert"
         );
 
 
-    if (!button) {
+    if (!alertBox) {
         return;
     }
 
 
-    if (
-        document.fullscreenElement
+    alertBox.hidden = false;
+
+    alertBox.className =
+        `kds-alert ${type}`;
+
+
+    alertBox.textContent =
+        message;
+
+
+    window.clearTimeout(
+        showKdsAlert.timeout
+    );
+
+
+    showKdsAlert.timeout =
+        window.setTimeout(
+            function () {
+
+                alertBox.hidden = true;
+
+            },
+            3500
+        );
+
+}
+
+
+/* =========================================================
+   ICONS
+   ========================================================= */
+
+function getOrderTypeIcon(type) {
+
+    switch (
+        normalizeOrderType(type)
     ) {
 
-        button.innerHTML =
-            "<span>⛶</span> Exit Fullscreen";
+        case "Dine-in":
+            return "🍽️";
 
-    } else {
+        case "Takeout":
+            return "🥡";
 
-        button.innerHTML =
-            "<span>⛶</span> Fullscreen";
+        case "Delivery":
+            return "🛵";
 
-    }
+        case "Online":
+            return "🌐";
 
-}
-
-
-/* =====================================================
-   CLEANUP
-====================================================== */
-
-function removeFirebaseListener() {
-
-    try {
-
-        if (
-            ordersListener &&
-            typeof db !==
-            "undefined" &&
-            db &&
-            typeof db.ref ===
-            "function"
-        ) {
-
-            db.ref(
-                KDS_ORDERS_PATH
-            ).off(
-                "value",
-                ordersListener
-            );
-
-        }
-
-    } catch (error) {
-
-        console.warn(
-            "Unable to remove Firebase listener:",
-            error
-        );
-
-    }
-
-
-    ordersListener = null;
-
-}
-
-
-function cleanupIntervals() {
-
-    if (clockInterval) {
-
-        clearInterval(
-            clockInterval
-        );
-
-        clockInterval = null;
-
-    }
-
-
-    if (elapsedInterval) {
-
-        clearInterval(
-            elapsedInterval
-        );
-
-        elapsedInterval = null;
+        default:
+            return "📋";
 
     }
 
 }
 
 
-function destroyKitchenDisplay() {
-
-    removeFirebaseListener();
-
-    cleanupIntervals();
-
-    kitchenOrders = [];
-
-    filteredKitchenOrders = [];
-
-    firstLoad = true;
-
-    window.PAPPRITO_KDS_LOADED =
-        false;
-
-}
-
-
-/* =====================================================
-   HELPERS
-====================================================== */
-
-function setText(
-    id,
-    value
-) {
-
-    const element =
-        document.getElementById(id);
-
-
-    if (element) {
-
-        element.textContent =
-            String(value);
-
-    }
-
-}
-
+/* =========================================================
+   HTML ESCAPING
+   ========================================================= */
 
 function escapeHtml(value) {
 
-    if (
-        value === null ||
-        value === undefined
-    ) {
-
-        return "";
-
-    }
-
-
-    return String(value)
+    return String(
+        value ?? ""
+    )
         .replace(
             /&/g,
             "&amp;"
@@ -2561,75 +2353,79 @@ function escapeHtml(value) {
 }
 
 
-/* =====================================================
+function escapeAttribute(value) {
+
+    return escapeHtml(
+        value
+    );
+
+}
+
+
+/* =========================================================
+   DOM HELPER
+   ========================================================= */
+
+function setElementText(
+    id,
+    value
+) {
+
+    const element =
+        document.getElementById(
+            id
+        );
+
+
+    if (element) {
+
+        element.textContent =
+            String(value);
+
+    }
+
+}
+
+
+/* =========================================================
    GLOBAL API
-====================================================== */
-
-window.PAPPRITO_KITCHEN_DISPLAY = {
-
-    initialize:
-        initializeKitchenDisplay,
-
-    refresh:
-        refreshOrders,
-
-    updateStatus:
-        updateOrderStatus,
-
-    cancel:
-        cancelOrder,
-
-    toggleSound:
-        toggleSound,
-
-    toggleFullscreen:
-        toggleFullscreen,
-
-    destroy:
-        destroyKitchenDisplay,
-
-    getOrders:
-        function () {
-            return kitchenOrders;
-        },
-
-    getFilteredOrders:
-        function () {
-            return filteredKitchenOrders;
-        }
-
-};
-
+   ========================================================= */
 
 window.initializeKitchenDisplay =
     initializeKitchenDisplay;
 
-
-window.refreshKitchenOrders =
-    refreshOrders;
-
+window.loadKitchenOrders =
+    loadKitchenOrders;
 
 window.updateKitchenOrderStatus =
-    updateOrderStatus;
+    updateKitchenOrderStatus;
+
+window.renderKitchenOrders =
+    renderKitchenOrders;
+
+window.toggleKitchenSound =
+    toggleKitchenSound;
+
+window.toggleKdsFullscreen =
+    toggleKdsFullscreen;
 
 
-window.cancelKitchenOrder =
-    cancelOrder;
+/* =========================================================
+   AUTO INITIALIZE
+   ========================================================= */
 
+if (
+    document.readyState ===
+    "loading"
+) {
 
-window.destroyKitchenDisplay =
-    destroyKitchenDisplay;
+    document.addEventListener(
+        "DOMContentLoaded",
+        initializeKitchenDisplay
+    );
 
+} else {
 
-/* =====================================================
-   IMPORTANT FOR ERP DYNAMIC LOADER
-====================================================== */
+    initializeKitchenDisplay();
 
-/*
- * The page may already be loaded before this JS file
- * is inserted. Therefore initialize immediately.
- */
-
-initializeKitchenDisplay();
-
-})();
+}
