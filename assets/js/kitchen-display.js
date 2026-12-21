@@ -1,7 +1,7 @@
 /* =========================================================
    PAPPRITO
    KITCHEN DISPLAY SYSTEM
-   assets/js/kitchen-display.js
+   File: assets/js/kitchen-display.js
    ========================================================= */
 
 "use strict";
@@ -36,6 +36,8 @@ let activeKdsStatus = "all";
 let activeKdsType = "all";
 
 let previousOrderIds = new Set();
+let previousOrderStatuses = new Map();
+
 let isFirstKdsLoad = true;
 
 let kitchenSoundEnabled = true;
@@ -45,6 +47,11 @@ let kdsClockTimer = null;
 let kdsElapsedTimer = null;
 
 let kdsInitialized = false;
+
+let kdsOrdersRef = null;
+let kdsOrdersListenerAttached = false;
+
+let kdsFirebaseRetryTimer = null;
 
 
 /* =========================================================
@@ -57,7 +64,31 @@ function initializeKitchenDisplay() {
         return;
     }
 
+    /*
+     * Only initialize when the Kitchen page
+     * actually exists in the DOM.
+     */
+    const grid =
+        document.getElementById(
+            "kdsOrdersGrid"
+        );
+
+    if (!grid) {
+
+        console.warn(
+            "KDS: #kdsOrdersGrid was not found. " +
+            "Kitchen page may not be loaded yet."
+        );
+
+        return;
+
+    }
+
     kdsInitialized = true;
+
+    console.log(
+        "🍳 PAPPRITO KDS initializing..."
+    );
 
     bindKdsEvents();
 
@@ -65,17 +96,28 @@ function initializeKitchenDisplay() {
 
     updateKitchenSoundButton();
 
-    kdsClockTimer = setInterval(
-        updateKdsClock,
-        1000
-    );
+    if (!kdsClockTimer) {
 
-    kdsElapsedTimer = setInterval(
-        updateElapsedTimes,
-        1000
-    );
+        kdsClockTimer =
+            setInterval(
+                updateKdsClock,
+                1000
+            );
+
+    }
+
+    if (!kdsElapsedTimer) {
+
+        kdsElapsedTimer =
+            setInterval(
+                updateElapsedTimes,
+                1000
+            );
+
+    }
 
     loadKitchenOrders();
+
 }
 
 
@@ -90,33 +132,38 @@ function bindKdsEvents() {
             ".kds-status-tab"
         );
 
-    statusTabs.forEach(function (tab) {
+    statusTabs.forEach(
+        function (tab) {
 
-        tab.addEventListener(
-            "click",
-            function () {
+            tab.addEventListener(
+                "click",
+                function () {
 
-                statusTabs.forEach(
-                    function (item) {
+                    statusTabs.forEach(
+                        function (item) {
 
-                        item.classList.remove(
-                            "active"
-                        );
+                            item.classList.remove(
+                                "active"
+                            );
 
-                    }
-                );
+                        }
+                    );
 
-                tab.classList.add("active");
+                    tab.classList.add(
+                        "active"
+                    );
 
-                activeKdsStatus =
-                    tab.dataset.status || "all";
+                    activeKdsStatus =
+                        tab.dataset.status ||
+                        "all";
 
-                renderKitchenOrders();
+                    renderKitchenOrders();
 
-            }
-        );
+                }
+            );
 
-    });
+        }
+    );
 
 
     const typeFilter =
@@ -126,14 +173,50 @@ function bindKdsEvents() {
 
     if (typeFilter) {
 
+        activeKdsType =
+            normalizeOrderType(
+                typeFilter.value ||
+                "all"
+            );
+
+        /*
+         * "all" must remain "all".
+         */
+        if (
+            String(
+                typeFilter.value ||
+                ""
+            ).toLowerCase() === "all"
+        ) {
+
+            activeKdsType = "all";
+
+        }
+
         typeFilter.addEventListener(
             "change",
             function () {
 
-                activeKdsType =
-                    normalizeOrderType(
-                        typeFilter.value
-                    );
+                const value =
+                    typeFilter.value ||
+                    "all";
+
+                if (
+                    String(
+                        value
+                    ).toLowerCase() === "all"
+                ) {
+
+                    activeKdsType = "all";
+
+                } else {
+
+                    activeKdsType =
+                        normalizeOrderType(
+                            value
+                        );
+
+                }
 
                 renderKitchenOrders();
 
@@ -154,7 +237,9 @@ function bindKdsEvents() {
             "click",
             function () {
 
-                loadKitchenOrders(true);
+                loadKitchenOrders(
+                    true
+                );
 
             }
         );
@@ -192,6 +277,10 @@ function bindKdsEvents() {
     }
 
 
+    /*
+     * Event delegation for dynamically
+     * generated KDS action buttons.
+     */
     document.addEventListener(
         "click",
         handleKdsActionClick
@@ -201,10 +290,64 @@ function bindKdsEvents() {
 
 
 /* =========================================================
+   GET FIREBASE DATABASE
+   ========================================================= */
+
+function getKdsDatabase() {
+
+    /*
+     * PAPPRITO ERP uses the global database
+     * created by firebase-config.js.
+     */
+    if (
+        typeof window !== "undefined" &&
+        window.db &&
+        typeof window.db.ref === "function"
+    ) {
+
+        return window.db;
+
+    }
+
+
+    /*
+     * Fallback for classic Firebase scripts
+     * where db is exposed globally.
+     */
+    try {
+
+        if (
+            typeof db !== "undefined" &&
+            db &&
+            typeof db.ref === "function"
+        ) {
+
+            return db;
+
+        }
+
+    } catch (error) {
+
+        console.warn(
+            "KDS: global db is not available.",
+            error
+        );
+
+    }
+
+
+    return null;
+
+}
+
+
+/* =========================================================
    LOAD FIREBASE ORDERS
    ========================================================= */
 
-function loadKitchenOrders(showLoading = false) {
+function loadKitchenOrders(
+    showLoading = false
+) {
 
     const grid =
         document.getElementById(
@@ -212,138 +355,210 @@ function loadKitchenOrders(showLoading = false) {
         );
 
 
-    if (showLoading && grid) {
+    if (
+        showLoading &&
+        grid
+    ) {
 
         grid.innerHTML = `
             <div class="kds-loading-state">
                 <div class="kds-spinner"></div>
-                <h2>Refreshing Kitchen Orders</h2>
-                <p>Please wait...</p>
+
+                <h2>
+                    Refreshing Kitchen Orders
+                </h2>
+
+                <p>
+                    Please wait...
+                </p>
             </div>
         `;
 
     }
 
 
+    /*
+     * Firebase SDK check.
+     */
     if (
         typeof firebase === "undefined"
     ) {
+
+        console.error(
+            "KDS: Firebase SDK is not loaded."
+        );
 
         showKdsAlert(
             "Firebase SDK is not loaded.",
             "error"
         );
 
+        scheduleKdsFirebaseRetry();
+
         return;
 
     }
 
 
+    const database =
+        getKdsDatabase();
+
+
     if (
-        typeof db === "undefined" ||
-        !db ||
-        typeof db.ref !== "function"
+        !database
     ) {
+
+        console.error(
+            "KDS: Firebase Realtime Database is not available."
+        );
 
         showKdsAlert(
             "Firebase Realtime Database is not available.",
             "error"
         );
 
+        scheduleKdsFirebaseRetry();
+
         return;
 
     }
 
 
+    clearKdsFirebaseRetry();
+
+
     try {
 
-        const ordersRef =
-            db.ref(
-                KDS_ORDERS_PATH
-            );
+        /*
+         * Create the reference only once.
+         */
+        if (
+            !kdsOrdersRef
+        ) {
+
+            kdsOrdersRef =
+                database.ref(
+                    KDS_ORDERS_PATH
+                );
+
+        }
 
 
-        ordersRef
-            .off("value")
-            .on(
-                "value",
-                function (snapshot) {
+        /*
+         * Do not attach duplicate listeners.
+         */
+        if (
+            kdsOrdersListenerAttached
+        ) {
 
-                    const data =
-                        snapshot.val() || {};
-
-                    const normalizedOrders = [];
-
-
-                    Object.keys(data).forEach(
-                        function (key) {
-
-                            const rawOrder =
-                                data[key];
-
-
-                            if (
-                                !rawOrder ||
-                                typeof rawOrder !== "object"
-                            ) {
-                                return;
-                            }
-
-
-                            normalizedOrders.push(
-                                normalizeKitchenOrder(
-                                    rawOrder,
-                                    key
-                                )
-                            );
-
-                        }
-                    );
-
-
-                    normalizedOrders.sort(
-                        function (a, b) {
-
-                            return (
-                                getOrderTimestamp(b) -
-                                getOrderTimestamp(a)
-                            );
-
-                        }
-                    );
-
-
-                    detectNewKitchenOrders(
-                        normalizedOrders
-                    );
-
-
-                    kitchenOrders =
-                        normalizedOrders;
-
-
-                    renderKitchenOrders();
-
-                },
+            /*
+             * Manual refresh can simply
+             * read the current data.
+             */
+            kdsOrdersRef.once(
+                "value"
+            )
+            .catch(
                 function (error) {
 
                     console.error(
-                        "KDS Firebase error:",
+                        "KDS manual refresh error:",
                         error
                     );
 
-
                     showKdsAlert(
-                        "Unable to load kitchen orders. " +
-                        (
-                            error.message ||
-                            ""
-                        ),
+                        "Unable to refresh kitchen orders.",
                         "error"
                     );
 
                 }
             );
+
+            return;
+
+        }
+
+
+        kdsOrdersListenerAttached =
+            true;
+
+
+        console.log(
+            "🍳 KDS connecting to Firebase path:",
+            KDS_ORDERS_PATH
+        );
+
+
+        kdsOrdersRef.on(
+            "value",
+            function (snapshot) {
+
+                processKitchenOrdersSnapshot(
+                    snapshot
+                );
+
+            },
+            function (error) {
+
+                console.error(
+                    "❌ KDS Firebase error:",
+                    error
+                );
+
+
+                kdsOrdersListenerAttached =
+                    false;
+
+
+                showKdsAlert(
+                    "Unable to load kitchen orders. " +
+                    (
+                        error &&
+                        error.message
+                            ? error.message
+                            : "Firebase permission or connection error."
+                    ),
+                    "error"
+                );
+
+            }
+        );
+
+
+        /*
+         * Also perform an immediate read.
+         * This helps when the listener is attached
+         * during a dynamic page transition.
+         */
+        kdsOrdersRef.once(
+            "value"
+        )
+        .then(
+            function (snapshot) {
+
+                /*
+                 * The realtime listener may already
+                 * have processed the same snapshot.
+                 *
+                 * We still process it because this
+                 * guarantees an initial render.
+                 */
+                processKitchenOrdersSnapshot(
+                    snapshot
+                );
+
+            }
+        )
+        .catch(
+            function (error) {
+
+                console.error(
+                    "KDS initial Firebase read error:",
+                    error
+                );
+
+            }
+        );
 
     } catch (error) {
 
@@ -353,10 +568,193 @@ function loadKitchenOrders(showLoading = false) {
         );
 
 
+        kdsOrdersListenerAttached =
+            false;
+
+
         showKdsAlert(
             "Unable to connect to the orders database.",
             "error"
         );
+
+
+        scheduleKdsFirebaseRetry();
+
+    }
+
+}
+
+
+/* =========================================================
+   PROCESS FIREBASE SNAPSHOT
+   ========================================================= */
+
+function processKitchenOrdersSnapshot(
+    snapshot
+) {
+
+    try {
+
+        const data =
+            snapshot &&
+            typeof snapshot.val === "function"
+                ? (
+                    snapshot.val() ||
+                    {}
+                )
+                : {};
+
+
+        const normalizedOrders = [];
+
+
+        if (
+            data &&
+            typeof data === "object"
+        ) {
+
+            Object.keys(
+                data
+            ).forEach(
+                function (key) {
+
+                    const rawOrder =
+                        data[key];
+
+
+                    if (
+                        !rawOrder ||
+                        typeof rawOrder !== "object"
+                    ) {
+
+                        return;
+
+                    }
+
+
+                    normalizedOrders.push(
+                        normalizeKitchenOrder(
+                            rawOrder,
+                            key
+                        )
+                    );
+
+                }
+            );
+
+        }
+
+
+        normalizedOrders.sort(
+            function (a, b) {
+
+                return (
+                    getOrderTimestamp(b) -
+                    getOrderTimestamp(a)
+                );
+
+            }
+        );
+
+
+        detectNewKitchenOrders(
+            normalizedOrders
+        );
+
+
+        kitchenOrders =
+            normalizedOrders;
+
+
+        renderKitchenOrders();
+
+
+        /*
+         * Remove loading state if it exists.
+         */
+        const grid =
+            document.getElementById(
+                "kdsOrdersGrid"
+            );
+
+
+        if (
+            grid
+        ) {
+
+            grid.classList.remove(
+                "loading"
+            );
+
+        }
+
+
+        console.log(
+            "🍳 KDS orders loaded:",
+            normalizedOrders.length
+        );
+
+    } catch (error) {
+
+        console.error(
+            "KDS snapshot processing error:",
+            error
+        );
+
+
+        showKdsAlert(
+            "Unable to process kitchen orders.",
+            "error"
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   FIREBASE RETRY
+   ========================================================= */
+
+function scheduleKdsFirebaseRetry() {
+
+    if (
+        kdsFirebaseRetryTimer
+    ) {
+
+        return;
+
+    }
+
+
+    kdsFirebaseRetryTimer =
+        window.setTimeout(
+            function () {
+
+                kdsFirebaseRetryTimer =
+                    null;
+
+                loadKitchenOrders();
+
+            },
+            3000
+        );
+
+}
+
+
+function clearKdsFirebaseRetry() {
+
+    if (
+        kdsFirebaseRetryTimer
+    ) {
+
+        window.clearTimeout(
+            kdsFirebaseRetryTimer
+        );
+
+        kdsFirebaseRetryTimer =
+            null;
 
     }
 
@@ -403,7 +801,9 @@ function normalizeKitchenOrder(
         [];
 
 
-    if (!Array.isArray(items)) {
+    if (
+        !Array.isArray(items)
+    ) {
 
         if (
             typeof items === "object" &&
@@ -411,12 +811,16 @@ function normalizeKitchenOrder(
         ) {
 
             items =
-                Object.keys(items)
-                    .map(function (key) {
+                Object.keys(
+                    items
+                )
+                .map(
+                    function (key) {
 
                         return items[key];
 
-                    });
+                    }
+                );
 
         } else {
 
@@ -437,7 +841,8 @@ function normalizeKitchenOrder(
 
         ...rawOrder,
 
-        firebaseKey: firebaseKey,
+        firebaseKey:
+            firebaseKey,
 
         id:
             rawOrder.id ||
@@ -449,11 +854,14 @@ function normalizeKitchenOrder(
             rawOrder.id ||
             firebaseKey,
 
-        status: status,
+        status:
+            status,
 
-        orderStatus: status,
+        orderStatus:
+            status,
 
-        orderType: orderType,
+        orderType:
+            orderType,
 
         customerName:
             rawOrder.customerName ||
@@ -490,7 +898,8 @@ function normalizeKitchenOrder(
             rawOrder.note ||
             "",
 
-        items: items
+        items:
+            items
 
     };
 
@@ -516,15 +925,20 @@ function normalizeKitchenItem(item) {
                     "Item"
                 ),
 
-            quantity: 1,
+            quantity:
+                1,
 
-            description: "",
+            description:
+                "",
 
-            customization: null,
+            customization:
+                null,
 
-            selectedDrink: null,
+            selectedDrink:
+                null,
 
-            selectedAddons: []
+            selectedAddons:
+                []
 
         };
 
@@ -538,7 +952,11 @@ function normalizeKitchenItem(item) {
         [];
 
 
-    if (!Array.isArray(selectedAddons)) {
+    if (
+        !Array.isArray(
+            selectedAddons
+        )
+    ) {
 
         if (
             typeof selectedAddons === "object" &&
@@ -549,11 +967,13 @@ function normalizeKitchenItem(item) {
                 Object.keys(
                     selectedAddons
                 )
-                .map(function (key) {
+                .map(
+                    function (key) {
 
-                    return selectedAddons[key];
+                        return selectedAddons[key];
 
-                });
+                    }
+                );
 
         } else {
 
@@ -610,9 +1030,11 @@ function normalizeKitchenItem(item) {
 function normalizeOrderStatus(status) {
 
     const value =
-        String(status || "")
-            .trim()
-            .toLowerCase();
+        String(
+            status || ""
+        )
+        .trim()
+        .toLowerCase();
 
 
     if (
@@ -691,10 +1113,24 @@ function normalizeOrderStatus(status) {
 
 function normalizeOrderType(type) {
 
+    const raw =
+        String(
+            type || ""
+        )
+        .trim();
+
+
+    if (
+        raw.toLowerCase() === "all"
+    ) {
+
+        return "all";
+
+    }
+
+
     const value =
-        String(type || "")
-            .trim()
-            .toLowerCase();
+        raw.toLowerCase();
 
 
     if (
@@ -739,7 +1175,7 @@ function normalizeOrderType(type) {
     }
 
 
-    return type || "Takeout";
+    return raw || "Takeout";
 
 }
 
@@ -753,22 +1189,47 @@ function detectNewKitchenOrders(
 ) {
 
     const currentIds =
-        new Set(
-            orders.map(
-                function (order) {
-
-                    return getOrderKey(
-                        order
-                    );
-
-                }
-            )
-        );
+        new Set();
 
 
-    if (!isFirstKdsLoad) {
+    const currentStatuses =
+        new Map();
 
-        let newOrderFound = false;
+
+    orders.forEach(
+        function (order) {
+
+            const key =
+                getOrderKey(
+                    order
+                );
+
+
+            if (!key) {
+                return;
+            }
+
+
+            currentIds.add(
+                key
+            );
+
+
+            currentStatuses.set(
+                key,
+                order.status
+            );
+
+        }
+    );
+
+
+    if (
+        !isFirstKdsLoad
+    ) {
+
+        let newOrderFound =
+            false;
 
 
         orders.forEach(
@@ -780,12 +1241,71 @@ function detectNewKitchenOrders(
                     );
 
 
+                if (!key) {
+                    return;
+                }
+
+
+                const currentStatus =
+                    order.status;
+
+
+                const previousStatus =
+                    previousOrderStatuses.get(
+                        key
+                    );
+
+
+                /*
+                 * Brand-new Firebase order.
+                 */
+                const isNewId =
+                    !previousOrderIds.has(
+                        key
+                    );
+
+
+                /*
+                 * Existing order that has moved
+                 * from terminal status into an
+                 * active kitchen status.
+                 */
+                const returnedToKitchen =
+                    previousStatus &&
+                    KDS_TERMINAL_STATUSES.includes(
+                        previousStatus
+                    ) &&
+                    KDS_ACTIVE_STATUSES.includes(
+                        currentStatus
+                    );
+
+
+                /*
+                 * Existing order that changed
+                 * into New or Confirmed.
+                 */
+                const newlyAccepted =
+                    previousStatus &&
+                    previousStatus !== currentStatus &&
+                    (
+                        currentStatus === "New" ||
+                        currentStatus === "Confirmed"
+                    );
+
+
                 if (
-                    !previousOrderIds.has(key) &&
-                    isNewKitchenOrder(order)
+                    (
+                        isNewId ||
+                        returnedToKitchen ||
+                        newlyAccepted
+                    ) &&
+                    isNewKitchenOrder(
+                        order
+                    )
                 ) {
 
-                    newOrderFound = true;
+                    newOrderFound =
+                        true;
 
                 }
 
@@ -793,7 +1313,9 @@ function detectNewKitchenOrders(
         );
 
 
-        if (newOrderFound) {
+        if (
+            newOrderFound
+        ) {
 
             playKitchenNotification();
 
@@ -810,7 +1332,13 @@ function detectNewKitchenOrders(
     previousOrderIds =
         currentIds;
 
-    isFirstKdsLoad = false;
+
+    previousOrderStatuses =
+        currentStatuses;
+
+
+    isFirstKdsLoad =
+        false;
 
 }
 
@@ -819,7 +1347,9 @@ function detectNewKitchenOrders(
    NEW KITCHEN ORDER
    ========================================================= */
 
-function isNewKitchenOrder(order) {
+function isNewKitchenOrder(
+    order
+) {
 
     return (
         order &&
@@ -854,7 +1384,8 @@ function getFilteredKitchenOrders() {
 
             if (
                 activeKdsStatus !== "all" &&
-                order.status !== activeKdsStatus
+                order.status !==
+                    activeKdsStatus
             ) {
 
                 return false;
@@ -886,7 +1417,9 @@ function getFilteredKitchenOrders() {
    ACTIVE ORDER
    ========================================================= */
 
-function isActiveKitchenOrder(order) {
+function isActiveKitchenOrder(
+    order
+) {
 
     return (
         order &&
@@ -914,7 +1447,9 @@ function renderKitchenOrders() {
 
 
     if (!grid) {
+
         return;
+
     }
 
 
@@ -926,14 +1461,20 @@ function renderKitchenOrders() {
 
         grid.innerHTML = `
             <div class="kds-empty-state">
-                <div class="kds-empty-icon">🍽️</div>
 
-                <h2>No Kitchen Orders</h2>
+                <div class="kds-empty-icon">
+                    🍽️
+                </div>
+
+                <h2>
+                    No Kitchen Orders
+                </h2>
 
                 <p>
-                    There are no active orders matching
-                    the selected filter.
+                    There are no active orders
+                    matching the selected filter.
                 </p>
+
             </div>
         `;
 
@@ -1011,15 +1552,18 @@ function updateKdsCounts() {
         all
     );
 
+
     setElementText(
         "countConfirmed",
         confirmed
     );
 
+
     setElementText(
         "countPreparing",
         preparing
     );
+
 
     setElementText(
         "countReady",
@@ -1033,11 +1577,16 @@ function updateKdsCounts() {
    ORDER CARD
    ========================================================= */
 
-function renderKitchenOrderCard(order) {
+function renderKitchenOrderCard(
+    order
+) {
 
     const statusClass =
         "status-" +
-        order.status.toLowerCase();
+        String(
+            order.status
+        )
+        .toLowerCase();
 
 
     const orderNumber =
@@ -1096,10 +1645,15 @@ function renderKitchenOrderCard(order) {
         order.notes
             ? `
                 <div class="kds-order-note">
-                    <strong>Note:</strong>
+
+                    <strong>
+                        Note:
+                    </strong>
+
                     ${escapeHtml(
                         order.notes
                     )}
+
                 </div>
             `
             : "";
@@ -1152,18 +1706,26 @@ function renderKitchenOrderCard(order) {
             <div class="kds-customer-info">
 
                 <span class="kds-info-chip customer">
+
                     👤
+
                     ${customerHtml}
+
                 </span>
 
+
                 <span class="kds-info-chip order-type">
+
                     ${getOrderTypeIcon(
                         order.orderType
                     )}
+
                     ${escapeHtml(
                         order.orderType
                     )}
+
                 </span>
+
 
                 ${extraInfo}
 
@@ -1176,11 +1738,14 @@ function renderKitchenOrderCard(order) {
                     ORDER ITEMS
                 </div>
 
+
                 <div class="kds-item-list">
                     ${itemsHtml}
                 </div>
 
+
                 ${noteHtml}
+
 
                 <div
                     class="kds-elapsed"
@@ -1197,7 +1762,9 @@ function renderKitchenOrderCard(order) {
 
 
             <div class="kds-order-footer">
+
                 ${actionHtml}
+
             </div>
 
         </article>
@@ -1210,19 +1777,27 @@ function renderKitchenOrderCard(order) {
    ORDER EXTRA INFO
    ========================================================= */
 
-function renderOrderExtraInfo(order) {
+function renderOrderExtraInfo(
+    order
+) {
 
     let html = "";
 
 
-    if (order.tableNumber) {
+    if (
+        order.tableNumber
+    ) {
 
         html += `
             <span class="kds-info-chip">
+
                 🪑
-                Table ${escapeHtml(
+
+                Table
+                ${escapeHtml(
                     order.tableNumber
                 )}
+
             </span>
         `;
 
@@ -1236,10 +1811,13 @@ function renderOrderExtraInfo(order) {
 
         html += `
             <span class="kds-info-chip">
+
                 📍
+
                 ${escapeHtml(
                     order.branch
                 )}
+
             </span>
         `;
 
@@ -1256,24 +1834,32 @@ function renderOrderExtraInfo(order) {
 
         html += `
             <span class="kds-info-chip">
+
                 🏠
+
                 ${escapeHtml(
                     order.deliveryAddress
                 )}
+
             </span>
         `;
 
     }
 
 
-    if (order.paymentMethod) {
+    if (
+        order.paymentMethod
+    ) {
 
         html += `
             <span class="kds-info-chip">
+
                 💳
+
                 ${escapeHtml(
                     order.paymentMethod
                 )}
+
             </span>
         `;
 
@@ -1289,7 +1875,9 @@ function renderOrderExtraInfo(order) {
    ITEM CARD
    ========================================================= */
 
-function renderKitchenItem(item) {
+function renderKitchenItem(
+    item
+) {
 
     const quantity =
         Math.max(
@@ -1315,6 +1903,7 @@ function renderKitchenItem(item) {
                     ${quantity}×
                 </div>
 
+
                 <div class="kds-item-content">
 
                     <div class="kds-item-name">
@@ -1323,17 +1912,21 @@ function renderKitchenItem(item) {
                         )}
                     </div>
 
+
                     ${
                         item.description
                             ? `
                                 <div class="kds-item-description">
+
                                     ${escapeHtml(
                                         item.description
                                     )}
+
                                 </div>
                             `
                             : ""
                     }
+
 
                     ${customizationHtml}
 
@@ -1351,7 +1944,9 @@ function renderKitchenItem(item) {
    CUSTOMIZATION
    ========================================================= */
 
-function renderCustomization(item) {
+function renderCustomization(
+    item
+) {
 
     const rows = [];
 
@@ -1364,7 +1959,9 @@ function renderCustomization(item) {
         );
 
 
-    if (drink) {
+    if (
+        drink
+    ) {
 
         const drinkName =
             typeof drink === "object"
@@ -1379,10 +1976,15 @@ function renderCustomization(item) {
 
         rows.push(`
             <div class="kds-customization-row">
-                <strong>Drink:</strong>
+
+                <strong>
+                    Drink:
+                </strong>
+
                 ${escapeHtml(
                     drinkName
                 )}
+
             </div>
         `);
 
@@ -1401,7 +2003,11 @@ function renderCustomization(item) {
         [];
 
 
-    if (Array.isArray(addons)) {
+    if (
+        Array.isArray(
+            addons
+        )
+    ) {
 
         addons.forEach(
             function (addon) {
@@ -1419,10 +2025,15 @@ function renderCustomization(item) {
 
                 rows.push(`
                     <div class="kds-customization-row">
-                        <strong>Add-on:</strong>
+
+                        <strong>
+                            Add-on:
+                        </strong>
+
                         ${escapeHtml(
                             addonName
                         )}
+
                     </div>
                 `);
 
@@ -1447,10 +2058,15 @@ function renderCustomization(item) {
 
             rows.push(`
                 <div class="kds-customization-row">
-                    <strong>Size:</strong>
+
+                    <strong>
+                        Size:
+                    </strong>
+
                     ${escapeHtml(
                         customization.size
                     )}
+
                 </div>
             `);
 
@@ -1459,14 +2075,20 @@ function renderCustomization(item) {
     }
 
 
-    if (!rows.length) {
+    if (
+        !rows.length
+    ) {
+
         return "";
+
     }
 
 
     return `
         <div class="kds-customization">
+
             ${rows.join("")}
+
         </div>
     `;
 
@@ -1477,15 +2099,13 @@ function renderCustomization(item) {
    ACTION BUTTONS
    ========================================================= */
 
-function renderOrderActions(order) {
+function renderOrderActions(
+    order
+) {
 
     let html = "";
 
 
-    /*
-     * NEW
-     * Waiting for confirmation.
-     */
     if (
         order.status === "New"
     ) {
@@ -1499,10 +2119,6 @@ function renderOrderActions(order) {
     }
 
 
-    /*
-     * CONFIRMED
-     * Can start preparing.
-     */
     else if (
         order.status === "Confirmed"
     ) {
@@ -1523,10 +2139,6 @@ function renderOrderActions(order) {
     }
 
 
-    /*
-     * PREPARING
-     * Can mark ready.
-     */
     else if (
         order.status === "Preparing"
     ) {
@@ -1547,10 +2159,6 @@ function renderOrderActions(order) {
     }
 
 
-    /*
-     * READY
-     * Can complete.
-     */
     else if (
         order.status === "Ready"
     ) {
@@ -1571,11 +2179,6 @@ function renderOrderActions(order) {
     }
 
 
-    /*
-     * CANCEL
-     * New / Confirmed / Preparing
-     * can still be cancelled.
-     */
     if (
         order.status === "New" ||
         order.status === "Confirmed" ||
@@ -1607,7 +2210,9 @@ function renderOrderActions(order) {
    HANDLE ACTIONS
    ========================================================= */
 
-async function handleKdsActionClick(event) {
+async function handleKdsActionClick(
+    event
+) {
 
     const button =
         event.target.closest(
@@ -1615,8 +2220,12 @@ async function handleKdsActionClick(event) {
         );
 
 
-    if (!button) {
+    if (
+        !button
+    ) {
+
         return;
+
     }
 
 
@@ -1647,7 +2256,8 @@ async function handleKdsActionClick(event) {
     }
 
 
-    button.disabled = true;
+    button.disabled =
+        true;
 
 
     try {
@@ -1698,7 +2308,9 @@ async function handleKdsActionClick(event) {
                 );
 
 
-            if (!confirmed) {
+            if (
+                !confirmed
+            ) {
 
                 return;
 
@@ -1728,7 +2340,8 @@ async function handleKdsActionClick(event) {
 
     } finally {
 
-        button.disabled = false;
+        button.disabled =
+            false;
 
     }
 
@@ -1744,10 +2357,12 @@ async function updateKitchenOrderStatus(
     newStatus
 ) {
 
+    const database =
+        getKdsDatabase();
+
+
     if (
-        typeof db === "undefined" ||
-        !db ||
-        typeof db.ref !== "function"
+        !database
     ) {
 
         throw new Error(
@@ -1763,7 +2378,9 @@ async function updateKitchenOrderStatus(
         );
 
 
-    if (!order) {
+    if (
+        !order
+    ) {
 
         throw new Error(
             "Order could not be found."
@@ -1778,7 +2395,9 @@ async function updateKitchenOrderStatus(
         order.orderId;
 
 
-    if (!firebaseKey) {
+    if (
+        !firebaseKey
+    ) {
 
         throw new Error(
             "Firebase order key is missing."
@@ -1787,9 +2406,6 @@ async function updateKitchenOrderStatus(
     }
 
 
-    /*
-     * Validate allowed status transitions.
-     */
     const currentStatus =
         order.status;
 
@@ -1801,7 +2417,9 @@ async function updateKitchenOrderStatus(
         );
 
 
-    if (!validTransition) {
+    if (
+        !validTransition
+    ) {
 
         throw new Error(
             `Invalid order status transition: ${currentStatus} → ${newStatus}`
@@ -1831,9 +2449,6 @@ async function updateKitchenOrderStatus(
     };
 
 
-    /*
-     * Keep useful timestamps for KDS.
-     */
     if (
         newStatus === "Preparing"
     ) {
@@ -1874,7 +2489,7 @@ async function updateKitchenOrderStatus(
     }
 
 
-    await db
+    await database
         .ref(
             `${KDS_ORDERS_PATH}/${firebaseKey}`
         )
@@ -1955,7 +2570,15 @@ function isValidKdsTransition(
    FIND ORDER
    ========================================================= */
 
-function findKitchenOrder(orderId) {
+function findKitchenOrder(
+    orderId
+) {
+
+    const target =
+        String(
+            orderId
+        );
+
 
     return kitchenOrders.find(
         function (order) {
@@ -1963,8 +2586,7 @@ function findKitchenOrder(orderId) {
             return (
                 getOrderKey(
                     order
-                ) ===
-                String(orderId)
+                ) === target
             );
 
         }
@@ -1977,7 +2599,9 @@ function findKitchenOrder(orderId) {
    ORDER KEY
    ========================================================= */
 
-function getOrderKey(order) {
+function getOrderKey(
+    order
+) {
 
     return String(
         order.firebaseKey ||
@@ -1993,17 +2617,33 @@ function getOrderKey(order) {
    ORDER TIMESTAMP
    ========================================================= */
 
-function getOrderTimestamp(order) {
+function getOrderTimestamp(
+    order
+) {
+
+    if (
+        !order ||
+        typeof order !== "object"
+    ) {
+
+        return Date.now();
+
+    }
+
 
     const possibleValues = [
 
         order.createdAt,
+
+        order.created_at,
 
         order.timestamp,
 
         order.orderDate,
 
         order.date,
+
+        order.created,
 
         order.updatedAt
 
@@ -2049,9 +2689,7 @@ function getOrderTimestamp(order) {
 
 
     /*
-     * If no timestamp exists,
-     * use current time rather than
-     * displaying a huge elapsed value.
+     * Do not use an old/invalid timestamp.
      */
     return Date.now();
 
@@ -2062,11 +2700,10 @@ function getOrderTimestamp(order) {
    PARSE TIMESTAMP
    ========================================================= */
 
-function parseTimestamp(value) {
+function parseTimestamp(
+    value
+) {
 
-    /*
-     * Firebase Timestamp-like object
-     */
     if (
         value &&
         typeof value === "object"
@@ -2080,8 +2717,11 @@ function parseTimestamp(value) {
             const millis =
                 value.toMillis();
 
+
             if (
-                Number.isFinite(millis)
+                Number.isFinite(
+                    millis
+                )
             ) {
 
                 return millis;
@@ -2129,9 +2769,6 @@ function parseTimestamp(value) {
     }
 
 
-    /*
-     * JavaScript Date
-     */
     if (
         value instanceof Date
     ) {
@@ -2141,15 +2778,14 @@ function parseTimestamp(value) {
     }
 
 
-    /*
-     * Number
-     */
     if (
         typeof value === "number"
     ) {
 
         if (
-            !Number.isFinite(value) ||
+            !Number.isFinite(
+                value
+            ) ||
             value <= 0
         ) {
 
@@ -2165,9 +2801,6 @@ function parseTimestamp(value) {
     }
 
 
-    /*
-     * String
-     */
     if (
         typeof value === "string"
     ) {
@@ -2176,8 +2809,12 @@ function parseTimestamp(value) {
             value.trim();
 
 
-        if (!trimmed) {
+        if (
+            !trimmed
+        ) {
+
             return 0;
+
         }
 
 
@@ -2188,7 +2825,9 @@ function parseTimestamp(value) {
 
 
         if (
-            Number.isFinite(numeric) &&
+            Number.isFinite(
+                numeric
+            ) &&
             numeric > 0
         ) {
 
@@ -2206,7 +2845,9 @@ function parseTimestamp(value) {
 
 
         if (
-            !Number.isNaN(parsed)
+            !Number.isNaN(
+                parsed
+            )
         ) {
 
             return parsed;
@@ -2225,7 +2866,9 @@ function parseTimestamp(value) {
    FORMAT ORDER TIME
    ========================================================= */
 
-function formatOrderTime(order) {
+function formatOrderTime(
+    order
+) {
 
     const timestamp =
         getOrderTimestamp(
@@ -2250,7 +2893,8 @@ function formatOrderTime(order) {
                 hour: "2-digit",
                 minute: "2-digit"
             }
-        ).format(
+        )
+        .format(
             new Date(
                 timestamp
             )
@@ -2260,7 +2904,8 @@ function formatOrderTime(order) {
 
         return new Date(
             timestamp
-        ).toLocaleTimeString(
+        )
+        .toLocaleTimeString(
             [],
             {
                 hour: "2-digit",
@@ -2277,7 +2922,9 @@ function formatOrderTime(order) {
    ELAPSED TIME
    ========================================================= */
 
-function formatElapsedTime(timestamp) {
+function formatElapsedTime(
+    timestamp
+) {
 
     const created =
         Number(
@@ -2287,7 +2934,9 @@ function formatElapsedTime(timestamp) {
 
     if (
         !created ||
-        !Number.isFinite(created)
+        !Number.isFinite(
+            created
+        )
     ) {
 
         return "00:00";
@@ -2340,21 +2989,24 @@ function formatElapsedTime(timestamp) {
         return (
             String(
                 hours
-            ).padStart(
+            )
+            .padStart(
                 2,
                 "0"
             ) +
             ":" +
             String(
                 minutes
-            ).padStart(
+            )
+            .padStart(
                 2,
                 "0"
             ) +
             ":" +
             String(
                 seconds
-            ).padStart(
+            )
+            .padStart(
                 2,
                 "0"
             )
@@ -2366,14 +3018,16 @@ function formatElapsedTime(timestamp) {
     return (
         String(
             minutes
-        ).padStart(
+        )
+        .padStart(
             2,
             "0"
         ) +
         ":" +
         String(
             seconds
-        ).padStart(
+        )
+        .padStart(
             2,
             "0"
         )
@@ -2440,8 +3094,7 @@ function updateElapsedTimes() {
 
 
             if (
-                elapsedSeconds >=
-                1800
+                elapsedSeconds >= 1800
             ) {
 
                 element.classList.add(
@@ -2451,8 +3104,7 @@ function updateElapsedTimes() {
             }
 
             else if (
-                elapsedSeconds >=
-                900
+                elapsedSeconds >= 900
             ) {
 
                 element.classList.add(
@@ -2610,7 +3262,11 @@ function playKitchenNotification() {
             "suspended"
         ) {
 
-            kitchenAudioContext.resume();
+            kitchenAudioContext
+                .resume()
+                .catch(
+                    function () {}
+                );
 
         }
 
@@ -2620,11 +3276,13 @@ function playKitchenNotification() {
 
 
         const oscillator =
-            kitchenAudioContext.createOscillator();
+            kitchenAudioContext
+                .createOscillator();
 
 
         const gain =
-            kitchenAudioContext.createGain();
+            kitchenAudioContext
+                .createGain();
 
 
         oscillator.type =
@@ -2704,12 +3362,27 @@ async function toggleKdsFullscreen() {
             !document.fullscreenElement
         ) {
 
-            await document.documentElement
-                .requestFullscreen();
+            if (
+                document.documentElement
+                    .requestFullscreen
+            ) {
+
+                await document
+                    .documentElement
+                    .requestFullscreen();
+
+            }
 
         } else {
 
-            await document.exitFullscreen();
+            if (
+                document.exitFullscreen
+            ) {
+
+                await document
+                    .exitFullscreen();
+
+            }
 
         }
 
@@ -2743,6 +3416,11 @@ function showKdsAlert(
     if (
         !alertBox
     ) {
+
+        console.warn(
+            "KDS Alert:",
+            message
+        );
 
         return;
 
@@ -2784,7 +3462,9 @@ function showKdsAlert(
    ICONS
    ========================================================= */
 
-function getOrderTypeIcon(type) {
+function getOrderTypeIcon(
+    type
+) {
 
     switch (
         normalizeOrderType(
@@ -2796,17 +3476,21 @@ function getOrderTypeIcon(type) {
 
             return "🍽️";
 
+
         case "Takeout":
 
             return "🥡";
+
 
         case "Delivery":
 
             return "🛵";
 
+
         case "Online":
 
             return "🌐";
+
 
         default:
 
@@ -2821,36 +3505,40 @@ function getOrderTypeIcon(type) {
    HTML ESCAPING
    ========================================================= */
 
-function escapeHtml(value) {
+function escapeHtml(
+    value
+) {
 
     return String(
         value ?? ""
     )
-        .replace(
-            /&/g,
-            "&amp;"
-        )
-        .replace(
-            /</g,
-            "&lt;"
-        )
-        .replace(
-            />/g,
-            "&gt;"
-        )
-        .replace(
-            /"/g,
-            "&quot;"
-        )
-        .replace(
-            /'/g,
-            "&#039;"
-        );
+    .replace(
+        /&/g,
+        "&amp;"
+    )
+    .replace(
+        /</g,
+        "&lt;"
+    )
+    .replace(
+        />/g,
+        "&gt;"
+    )
+    .replace(
+        /"/g,
+        "&quot;"
+    )
+    .replace(
+        /'/g,
+        "&#039;"
+    );
 
 }
 
 
-function escapeAttribute(value) {
+function escapeAttribute(
+    value
+) {
 
     return escapeHtml(
         value
