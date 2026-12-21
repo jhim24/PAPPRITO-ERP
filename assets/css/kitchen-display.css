@@ -1,0 +1,1412 @@
+/* =========================================================
+PAPPRITO KITCHEN DISPLAY SYSTEM
+Responsive CSS
+========================================================= */
+
+:root {
+--red: #d71920;
+--red-dark: #b51218;
+--yellow: #ffcc00;
+
+--dark: #0f172a;
+--dark-2: #111827;
+--dark-3: #1e293b;
+--dark-4: #273449;
+
+--white: #ffffff;
+--text: #f8fafc;
+--muted: #94a3b8;
+
+--green: #16a34a;
+--blue: #2563eb;
+--orange: #f97316;
+--danger: #dc2626;
+
+--border: rgba(255, 255, 255, 0.09);
+
+--shadow:
+    0 10px 30px rgba(0, 0, 0, 0.25);
+
+--radius: 16px;
+
+}
+
+/* =========================================================
+RESET
+========================================================= */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  }
+
+html {
+scroll-behavior: smooth;
+}
+
+body {
+min-height: 100vh;
+
+background:
+    radial-gradient(
+        circle at top left,
+        rgba(215, 25, 32, 0.08),
+        transparent 30%
+    ),
+    var(--dark);
+
+color: var(--text);
+
+font-family:
+    "Segoe UI",
+    Arial,
+    Helvetica,
+    sans-serif;
+
+overflow-x: hidden;
+
+}
+
+button,
+select {
+font: inherit;
+}
+
+button {
+cursor: pointer;
+}
+
+button:disabled {
+cursor: not-allowed;
+opacity: 0.55;
+}
+
+/* =========================================================
+HEADER
+========================================================= */
+
+.kds-header {
+position: sticky;
+top: 0;
+z-index: 1000;
+
+min-height: 76px;
+
+display: flex;
+align-items: center;
+justify-content: space-between;
+
+gap: 20px;
+
+padding: 12px 22px;
+
+background:
+    linear-gradient(
+        135deg,
+        #111827,
+        #0b1220
+    );
+
+border-bottom: 1px solid var(--border);
+
+box-shadow:
+    0 5px 20px rgba(0, 0, 0, 0.25);
+
+}
+
+/* =========================================================
+BRAND
+========================================================= */
+
+.kds-brand {
+display: flex;
+align-items: center;
+
+min-width: 0;
+
+gap: 12px;
+
+}
+
+.kds-brand-logo {
+width: 48px;
+height: 48px;
+
+flex: 0 0 48px;
+
+display: flex;
+align-items: center;
+justify-content: center;
+
+border-radius: 12px;
+
+background: var(--red);
+
+color: var(--white);
+
+font-size: 27px;
+font-weight: 900;
+
+box-shadow:
+    0 6px 18px rgba(215, 25, 32, 0.35);
+
+}
+
+.kds-brand-text {
+min-width: 0;
+}
+
+.kds-brand-text h1 {
+color: var(--white);
+
+font-size: 21px;
+line-height: 1;
+
+font-weight: 900;
+
+letter-spacing: 0.5px;
+
+}
+
+.kds-brand-text span {
+display: block;
+
+margin-top: 5px;
+
+color: var(--yellow);
+
+font-size: 10px;
+line-height: 1;
+
+font-weight: 800;
+
+letter-spacing: 1.3px;
+
+}
+
+/* =========================================================
+HEADER ACTIONS
+========================================================= */
+
+.kds-header-actions {
+display: flex;
+align-items: center;
+
+gap: 9px;
+
+}
+
+.kds-clock {
+min-width: 105px;
+
+padding: 10px 13px;
+
+text-align: center;
+
+background: rgba(255, 255, 255, 0.06);
+
+border: 1px solid var(--border);
+
+border-radius: 10px;
+
+color: var(--yellow);
+
+font-size: 14px;
+font-weight: 800;
+
+font-variant-numeric: tabular-nums;
+
+}
+
+.kds-header-btn {
+min-height: 42px;
+
+display: inline-flex;
+align-items: center;
+justify-content: center;
+
+gap: 7px;
+
+padding: 0 14px;
+
+border: 1px solid var(--border);
+border-radius: 10px;
+
+background: var(--dark-3);
+
+color: var(--white);
+
+font-size: 13px;
+font-weight: 700;
+
+transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+
+}
+
+.kds-header-btn:hover {
+background: var(--dark-4);
+
+transform: translateY(-1px);
+
+}
+
+.kds-header-btn span {
+font-size: 17px;
+}
+
+/* =========================================================
+MAIN
+========================================================= */
+
+.kds-main {
+width: 100%;
+
+max-width: 1900px;
+
+margin: 0 auto;
+
+padding: 18px;
+
+}
+
+/* =========================================================
+TOOLBAR
+========================================================= */
+
+.kds-toolbar {
+display: flex;
+align-items: center;
+justify-content: space-between;
+
+gap: 15px;
+
+margin-bottom: 18px;
+
+padding: 12px;
+
+background: rgba(17, 24, 39, 0.94);
+
+border: 1px solid var(--border);
+
+border-radius: 14px;
+
+box-shadow: var(--shadow);
+
+}
+
+.kds-status-tabs {
+display: flex;
+align-items: center;
+
+gap: 7px;
+
+overflow-x: auto;
+
+scrollbar-width: none;
+
+}
+
+.kds-status-tabs::-webkit-scrollbar {
+display: none;
+}
+
+.kds-status-tab {
+min-height: 40px;
+
+display: inline-flex;
+align-items: center;
+justify-content: center;
+
+gap: 8px;
+
+padding: 0 14px;
+
+border: 1px solid var(--border);
+border-radius: 9px;
+
+background: transparent;
+
+color: var(--muted);
+
+white-space: nowrap;
+
+font-size: 13px;
+font-weight: 700;
+
+transition: all 0.2s ease;
+
+}
+
+.kds-status-tab:hover {
+background: rgba(255, 255, 255, 0.06);
+
+color: var(--white);
+
+}
+
+.kds-status-tab.active {
+background: var(--red);
+
+border-color: var(--red);
+
+color: var(--white);
+
+box-shadow:
+    0 5px 15px rgba(215, 25, 32, 0.25);
+
+}
+
+.kds-status-tab b {
+min-width: 23px;
+height: 23px;
+
+display: inline-flex;
+align-items: center;
+justify-content: center;
+
+padding: 0 5px;
+
+border-radius: 20px;
+
+background: rgba(255, 255, 255, 0.12);
+
+color: inherit;
+
+font-size: 11px;
+
+}
+
+.kds-toolbar-right {
+display: flex;
+align-items: center;
+
+gap: 8px;
+
+flex-shrink: 0;
+
+}
+
+.kds-type-filter {
+height: 40px;
+
+padding: 0 12px;
+
+border: 1px solid var(--border);
+border-radius: 9px;
+
+outline: none;
+
+background: var(--dark-3);
+
+color: var(--white);
+
+font-size: 13px;
+font-weight: 600;
+
+}
+
+.kds-type-filter option {
+background: var(--dark-2);
+
+color: var(--white);
+
+}
+
+.kds-sound-btn {
+width: 42px;
+height: 40px;
+
+display: flex;
+align-items: center;
+justify-content: center;
+
+border: 1px solid var(--border);
+border-radius: 9px;
+
+background: var(--dark-3);
+
+color: var(--white);
+
+font-size: 18px;
+
+transition: all 0.2s ease;
+
+}
+
+.kds-sound-btn:hover {
+background: var(--dark-4);
+}
+
+.kds-sound-btn.muted {
+opacity: 0.55;
+}
+
+/* =========================================================
+ALERT
+========================================================= */
+
+.kds-alert {
+margin-bottom: 16px;
+
+padding: 12px 15px;
+
+border-radius: 10px;
+
+background: rgba(37, 99, 235, 0.15);
+
+border: 1px solid rgba(37, 99, 235, 0.35);
+
+color: #dbeafe;
+
+font-size: 13px;
+font-weight: 600;
+
+}
+
+.kds-alert.success {
+background: rgba(22, 163, 74, 0.15);
+
+border-color: rgba(22, 163, 74, 0.35);
+
+color: #bbf7d0;
+
+}
+
+.kds-alert.error {
+background: rgba(220, 38, 38, 0.15);
+
+border-color: rgba(220, 38, 38, 0.35);
+
+color: #fecaca;
+
+}
+
+/* =========================================================
+ORDERS GRID
+========================================================= */
+
+.kds-orders-grid {
+display: grid;
+
+grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+
+gap: 16px;
+
+align-items: start;
+
+}
+
+/* =========================================================
+ORDER CARD
+========================================================= */
+
+.kds-order-card {
+position: relative;
+
+min-width: 0;
+
+overflow: hidden;
+
+background:
+    linear-gradient(
+        145deg,
+        #172033,
+        #111827
+    );
+
+border: 1px solid var(--border);
+
+border-radius: var(--radius);
+
+box-shadow: var(--shadow);
+
+animation:
+    kdsCardIn 0.25s ease both;
+
+}
+
+@keyframes kdsCardIn {
+from {
+opacity: 0;
+transform: translateY(8px);
+}
+
+to {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+}
+
+/* =========================================================
+ORDER CARD HEADER
+========================================================= */
+
+.kds-order-header {
+padding: 14px;
+
+background: rgba(255, 255, 255, 0.025);
+
+border-bottom: 1px solid var(--border);
+
+}
+
+.kds-order-top {
+display: flex;
+align-items: flex-start;
+justify-content: space-between;
+
+gap: 10px;
+
+}
+
+.kds-order-number {
+min-width: 0;
+}
+
+.kds-order-number strong {
+display: block;
+
+color: var(--white);
+
+font-size: 17px;
+line-height: 1.2;
+
+font-weight: 900;
+
+word-break: break-word;
+
+}
+
+.kds-order-time {
+display: block;
+
+margin-top: 5px;
+
+color: var(--muted);
+
+font-size: 11px;
+
+}
+
+.kds-status-badge {
+flex-shrink: 0;
+
+display: inline-flex;
+align-items: center;
+justify-content: center;
+
+min-height: 27px;
+
+padding: 0 9px;
+
+border-radius: 20px;
+
+font-size: 10px;
+
+font-weight: 900;
+
+text-transform: uppercase;
+
+letter-spacing: 0.5px;
+
+}
+
+.kds-status-badge.confirmed {
+background: rgba(37, 99, 235, 0.16);
+
+color: #93c5fd;
+
+border: 1px solid rgba(37, 99, 235, 0.3);
+
+}
+
+.kds-status-badge.preparing {
+background: rgba(249, 115, 22, 0.16);
+
+color: #fdba74;
+
+border: 1px solid rgba(249, 115, 22, 0.3);
+
+}
+
+.kds-status-badge.ready {
+background: rgba(22, 163, 74, 0.16);
+
+color: #86efac;
+
+border: 1px solid rgba(22, 163, 74, 0.3);
+
+}
+
+/* =========================================================
+CUSTOMER INFO
+========================================================= */
+
+.kds-customer-info {
+display: flex;
+flex-wrap: wrap;
+
+gap: 7px;
+
+margin-top: 12px;
+
+}
+
+.kds-info-chip {
+display: inline-flex;
+align-items: center;
+
+min-height: 27px;
+
+padding: 0 8px;
+
+border-radius: 7px;
+
+background: rgba(255, 255, 255, 0.055);
+
+color: #cbd5e1;
+
+font-size: 10px;
+font-weight: 700;
+
+}
+
+.kds-info-chip.order-type {
+background: rgba(255, 204, 0, 0.11);
+
+color: var(--yellow);
+
+border: 1px solid rgba(255, 204, 0, 0.15);
+
+}
+
+.kds-info-chip.customer {
+max-width: 100%;
+
+overflow: hidden;
+
+text-overflow: ellipsis;
+
+white-space: nowrap;
+
+}
+
+/* =========================================================
+ORDER BODY
+========================================================= */
+
+.kds-order-body {
+padding: 14px;
+}
+
+.kds-items-title {
+margin-bottom: 9px;
+
+color: var(--muted);
+
+font-size: 10px;
+font-weight: 900;
+
+text-transform: uppercase;
+
+letter-spacing: 0.8px;
+
+}
+
+.kds-item-list {
+display: flex;
+flex-direction: column;
+
+gap: 8px;
+
+}
+
+.kds-item {
+padding: 10px;
+
+background: rgba(255, 255, 255, 0.035);
+
+border: 1px solid rgba(255, 255, 255, 0.06);
+
+border-radius: 10px;
+
+}
+
+.kds-item-main {
+display: flex;
+align-items: flex-start;
+
+gap: 9px;
+
+}
+
+.kds-item-qty {
+width: 31px;
+min-width: 31px;
+height: 31px;
+
+display: flex;
+align-items: center;
+justify-content: center;
+
+border-radius: 8px;
+
+background: var(--red);
+
+color: var(--white);
+
+font-size: 13px;
+font-weight: 900;
+
+}
+
+.kds-item-content {
+min-width: 0;
+
+flex: 1;
+
+}
+
+.kds-item-name {
+color: var(--white);
+
+font-size: 13px;
+line-height: 1.35;
+
+font-weight: 800;
+
+}
+
+.kds-item-description {
+margin-top: 3px;
+
+color: var(--muted);
+
+font-size: 10px;
+line-height: 1.4;
+
+}
+
+/* =========================================================
+CUSTOMIZATION
+========================================================= */
+
+.kds-customization {
+display: flex;
+flex-direction: column;
+
+gap: 3px;
+
+margin-top: 7px;
+
+padding-left: 40px;
+
+}
+
+.kds-customization-row {
+color: #cbd5e1;
+
+font-size: 10px;
+line-height: 1.4;
+
+}
+
+.kds-customization-row strong {
+color: var(--yellow);
+
+font-weight: 800;
+
+}
+
+/* =========================================================
+NOTES
+========================================================= */
+
+.kds-order-note {
+margin-top: 12px;
+
+padding: 10px;
+
+border-left: 3px solid var(--yellow);
+
+border-radius: 0 8px 8px 0;
+
+background: rgba(255, 204, 0, 0.08);
+
+color: #fde68a;
+
+font-size: 11px;
+line-height: 1.45;
+
+}
+
+.kds-order-note strong {
+display: block;
+
+margin-bottom: 3px;
+
+font-size: 10px;
+
+text-transform: uppercase;
+
+letter-spacing: 0.5px;
+
+}
+
+/* =========================================================
+ELAPSED TIME
+========================================================= */
+
+.kds-elapsed {
+display: flex;
+align-items: center;
+justify-content: space-between;
+
+margin-top: 12px;
+
+padding-top: 11px;
+
+border-top: 1px solid var(--border);
+
+color: var(--muted);
+
+font-size: 10px;
+
+}
+
+.kds-elapsed-time {
+color: var(--white);
+
+font-size: 11px;
+
+font-weight: 900;
+
+font-variant-numeric: tabular-nums;
+
+}
+
+.kds-elapsed-time.warning {
+color: var(--orange);
+}
+
+.kds-elapsed-time.danger {
+color: #ef4444;
+}
+
+/* =========================================================
+CARD FOOTER
+========================================================= */
+
+.kds-order-footer {
+display: flex;
+
+gap: 8px;
+
+padding: 12px 14px 14px;
+
+border-top: 1px solid var(--border);
+
+}
+
+.kds-action-btn {
+flex: 1;
+
+min-height: 42px;
+
+display: inline-flex;
+align-items: center;
+justify-content: center;
+
+padding: 0 10px;
+
+border: 0;
+
+border-radius: 9px;
+
+color: var(--white);
+
+font-size: 11px;
+font-weight: 900;
+
+transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
+
+}
+
+.kds-action-btn:hover {
+filter: brightness(1.1);
+
+transform: translateY(-1px);
+
+}
+
+.kds-action-btn:active {
+transform: translateY(0);
+}
+
+.kds-action-btn.prepare {
+background: var(--orange);
+}
+
+.kds-action-btn.ready {
+background: var(--green);
+}
+
+.kds-action-btn.complete {
+background: var(--blue);
+}
+
+.kds-action-btn.cancel {
+flex: 0 0 42px;
+
+background: rgba(220, 38, 38, 0.15);
+
+border: 1px solid rgba(220, 38, 38, 0.3);
+
+color: #fca5a5;
+
+}
+
+/* =========================================================
+LOADING
+========================================================= */
+
+.kds-loading-state {
+grid-column: 1 / -1;
+
+min-height: 300px;
+
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+
+padding: 30px;
+
+color: var(--muted);
+
+text-align: center;
+
+}
+
+.kds-loading-state h2 {
+margin-top: 15px;
+
+color: var(--white);
+
+font-size: 18px;
+
+}
+
+.kds-loading-state p {
+margin-top: 5px;
+
+font-size: 12px;
+
+}
+
+.kds-spinner {
+width: 42px;
+height: 42px;
+
+border: 4px solid rgba(255, 255, 255, 0.1);
+
+border-top-color: var(--red);
+
+border-radius: 50%;
+
+animation: kdsSpin 0.8s linear infinite;
+
+}
+
+@keyframes kdsSpin {
+to {
+transform: rotate(360deg);
+}
+}
+
+/* =========================================================
+EMPTY STATE
+========================================================= */
+
+.kds-empty-state {
+grid-column: 1 / -1;
+
+min-height: 300px;
+
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+
+padding: 30px;
+
+text-align: center;
+
+}
+
+.kds-empty-icon {
+width: 65px;
+height: 65px;
+
+display: flex;
+align-items: center;
+justify-content: center;
+
+margin-bottom: 14px;
+
+border-radius: 50%;
+
+background: rgba(255, 255, 255, 0.05);
+
+color: var(--muted);
+
+font-size: 30px;
+
+}
+
+.kds-empty-state h2 {
+color: var(--white);
+
+font-size: 18px;
+
+}
+
+.kds-empty-state p {
+max-width: 400px;
+
+margin-top: 6px;
+
+color: var(--muted);
+
+font-size: 12px;
+line-height: 1.5;
+
+}
+
+/* =========================================================
+NEW ORDER ANIMATION
+========================================================= */
+
+.kds-order-card.new-order {
+animation:
+kdsCardIn 0.25s ease both,
+kdsNewOrderPulse 1.4s ease-in-out 0.2s 2;
+}
+
+@keyframes kdsNewOrderPulse {
+
+0%,
+100% {
+    box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+50% {
+    box-shadow:
+        0 0 0 4px rgba(255, 204, 0, 0.15),
+        0 12px 35px rgba(255, 204, 0, 0.2);
+}
+
+}
+
+/* =========================================================
+STATUS CARD ACCENTS
+========================================================= */
+
+.kds-order-card.status-confirmed {
+border-top: 3px solid var(--blue);
+}
+
+.kds-order-card.status-preparing {
+border-top: 3px solid var(--orange);
+}
+
+.kds-order-card.status-ready {
+border-top: 3px solid var(--green);
+}
+
+/* =========================================================
+LARGE DESKTOP
+========================================================= */
+
+@media (max-width: 1500px) {
+
+.kds-orders-grid {
+    grid-template-columns:
+        repeat(3, minmax(0, 1fr));
+}
+
+}
+
+/* =========================================================
+TABLET / SMALL LAPTOP
+========================================================= */
+
+@media (max-width: 1100px) {
+
+.kds-header {
+    padding: 11px 15px;
+}
+
+
+.kds-main {
+    padding: 15px;
+}
+
+
+.kds-toolbar {
+    align-items: stretch;
+
+    flex-direction: column;
+}
+
+
+.kds-toolbar-right {
+    justify-content: space-between;
+}
+
+
+.kds-orders-grid {
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+}
+
+}
+
+/* =========================================================
+TABLET PORTRAIT
+========================================================= */
+
+@media (max-width: 800px) {
+
+.kds-header {
+    min-height: auto;
+
+    align-items: flex-start;
+}
+
+
+.kds-header-actions {
+    flex-wrap: wrap;
+
+    justify-content: flex-end;
+}
+
+
+.kds-clock {
+    min-width: 95px;
+}
+
+
+.kds-header-btn {
+    min-height: 38px;
+
+    padding: 0 11px;
+
+    font-size: 12px;
+}
+
+
+.kds-main {
+    padding: 12px;
+}
+
+
+.kds-orders-grid {
+    gap: 12px;
+}
+
+}
+
+/* =========================================================
+MOBILE
+========================================================= */
+
+@media (max-width: 650px) {
+
+.kds-header {
+    display: block;
+
+    padding: 11px;
+}
+
+
+.kds-brand {
+    margin-bottom: 10px;
+}
+
+
+.kds-brand-logo {
+    width: 42px;
+    height: 42px;
+
+    flex-basis: 42px;
+
+    font-size: 23px;
+}
+
+
+.kds-brand-text h1 {
+    font-size: 18px;
+}
+
+
+.kds-brand-text span {
+    font-size: 8px;
+}
+
+
+.kds-header-actions {
+    width: 100%;
+
+    justify-content: stretch;
+}
+
+
+.kds-clock {
+    flex: 1;
+
+    min-width: 0;
+}
+
+
+.kds-header-btn {
+    flex: 1;
+}
+
+
+.kds-main {
+    padding: 9px;
+}
+
+
+.kds-toolbar {
+    padding: 9px;
+
+    margin-bottom: 11px;
+
+    border-radius: 11px;
+}
+
+
+.kds-status-tabs {
+    width: 100%;
+}
+
+
+.kds-status-tab {
+    flex: 1;
+
+    min-width: max-content;
+
+    padding: 0 10px;
+
+    font-size: 11px;
+}
+
+
+.kds-toolbar-right {
+    width: 100%;
+}
+
+
+.kds-type-filter {
+    flex: 1;
+}
+
+
+.kds-orders-grid {
+    grid-template-columns: 1fr;
+
+    gap: 10px;
+}
+
+
+.kds-order-header,
+.kds-order-body {
+    padding: 12px;
+}
+
+
+.kds-order-footer {
+    padding: 10px 12px 12px;
+}
+
+}
+
+/* =========================================================
+VERY SMALL MOBILE
+========================================================= */
+
+@media (max-width: 420px) {
+
+.kds-header-btn {
+    padding: 0 8px;
+
+    font-size: 11px;
+}
+
+
+.kds-header-btn span {
+    font-size: 15px;
+}
+
+
+.kds-status-tab {
+    padding: 0 7px;
+
+    gap: 5px;
+
+    font-size: 10px;
+}
+
+
+.kds-status-tab b {
+    min-width: 20px;
+    height: 20px;
+
+    font-size: 9px;
+}
+
+
+.kds-order-number strong {
+    font-size: 15px;
+}
+
+
+.kds-item-name {
+    font-size: 12px;
+}
+
+
+.kds-action-btn {
+    min-height: 40px;
+
+    font-size: 10px;
+}
+
+}
+
+/* =========================================================
+REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+*,
+*::before,
+*::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+}
+
+}
