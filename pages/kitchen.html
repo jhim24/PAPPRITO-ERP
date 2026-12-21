@@ -1,19 +1,12 @@
-<!DOCTYPE html><html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#d71920">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-
-<title>PAPPRITO | Kitchen Display</title>
-
-<link rel="stylesheet" href="../assets/css/kitchen-display.css">
-
-</head><body><!-- =====================================================
+<!-- =========================================================
+     PAPPRITO ERP
+     KITCHEN DISPLAY SYSTEM
+     ERP CONTENT PAGE
+========================================================= --><section class="kds-page"><!-- =====================================================
      KITCHEN DISPLAY HEADER
 ====================================================== -->
 
-<header class="kds-header">
+<div class="kds-header">
 
     <div class="kds-brand">
 
@@ -31,9 +24,13 @@
 
     <div class="kds-header-actions">
 
-        <div class="kds-clock" id="kdsClock">
+        <div
+            class="kds-clock"
+            id="kdsClock"
+        >
             --:--:--
         </div>
+
 
         <button
             type="button"
@@ -43,6 +40,7 @@
             <span>↻</span>
             Refresh
         </button>
+
 
         <button
             type="button"
@@ -55,18 +53,17 @@
 
     </div>
 
-</header>
+</div>
 
 
 <!-- =====================================================
-     MAIN CONTENT
+     MAIN KITCHEN CONTENT
 ====================================================== -->
 
-<main class="kds-main">
-
+<div class="kds-main">
 
     <!-- =================================================
-         STATUS / FILTER TOOLBAR
+         TOOLBAR
     ================================================== -->
 
     <section class="kds-toolbar">
@@ -117,6 +114,10 @@
 
         </div>
 
+
+        <!-- =================================================
+             RIGHT SIDE FILTERS
+        ================================================== -->
 
         <div class="kds-toolbar-right">
 
@@ -191,51 +192,134 @@
             </h2>
 
             <p>
-                Please wait while orders are being loaded.
+                Please wait while kitchen orders
+                are being loaded.
             </p>
 
         </div>
 
     </section>
 
+</div>
 
-</main>
-
-
-<!-- =====================================================
+</section><!-- =========================================================
      KITCHEN NOTIFICATION SOUND
-====================================================== -->
 
-<audio
-    id="kdsNotificationSound"
-    preload="auto"
+     Optional:
+     If the sound file does not exist, the JS will simply
+     continue without sound.
+========================================================= --><audio
+id="kdsNotificationSound"
+preload="auto"
+
+«»
+
+<source
+    src="../assets/sounds/kitchen-notification.mp3"
+    type="audio/mpeg"
 >
 
-    <source
-        src="../assets/sounds/kitchen-notification.mp3"
-        type="audio/mpeg"
-    >
+</audio><!-- =========================================================
+     KITCHEN DISPLAY INITIALIZATION
 
-</audio>
+     Firebase SDK and firebase-config.js should already be
+     loaded by the PAPPRITO ERP main application.
 
+     Only load the KDS JS here.
+========================================================= --><script>
+(function () {
 
-<!-- =====================================================
-     FIREBASE
-====================================================== -->
+    function loadKitchenDisplayScript() {
 
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-
-<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-
-
-<!-- PAPPRITO FIREBASE CONFIG -->
-
-<script src="../firebase/firebase-config.js"></script>
+        if (
+            typeof window.initializeKitchenDisplay ===
+            "function"
+        ) {
+            return;
+        }
 
 
-<!-- KITCHEN DISPLAY JS -->
+        if (
+            document.querySelector(
+                'script[data-kds-script="true"]'
+            )
+        ) {
+            return;
+        }
 
-<script src="../assets/js/kitchen-display.js"></script>
 
-</body>
-</html>
+        const script =
+            document.createElement("script");
+
+
+        script.src =
+            "assets/js/kitchen-display.js";
+
+
+        script.dataset.kdsScript =
+            "true";
+
+
+        script.onload = function () {
+
+            if (
+                typeof window.initializeKitchenDisplay ===
+                "function"
+            ) {
+
+                window.initializeKitchenDisplay();
+
+            }
+
+        };
+
+
+        script.onerror = function () {
+
+            const alert =
+                document.getElementById(
+                    "kdsAlert"
+                );
+
+
+            if (alert) {
+
+                alert.hidden = false;
+
+                alert.className =
+                    "kds-alert error";
+
+                alert.textContent =
+                    "Unable to load Kitchen Display System.";
+
+            }
+
+        };
+
+
+        document.body.appendChild(script);
+
+    }
+
+
+    if (
+        document.readyState ===
+        "loading"
+    ) {
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            loadKitchenDisplayScript,
+            {
+                once: true
+            }
+        );
+
+    } else {
+
+        loadKitchenDisplayScript();
+
+    }
+
+})();
+</script>
