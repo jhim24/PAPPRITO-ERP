@@ -1,325 +1,338 @@
-<!-- =========================================================
-     PAPPRITO ERP
-     KITCHEN DISPLAY SYSTEM
-     ERP CONTENT PAGE
-========================================================= --><section class="kds-page"><!-- =====================================================
-     KITCHEN DISPLAY HEADER
-====================================================== -->
+<!DOCTYPE html><html lang="en"><head>
+    <meta charset="UTF-8"><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+>
 
-<div class="kds-header">
+<meta
+    name="theme-color"
+    content="#0f172a"
+>
 
-    <div class="kds-brand">
+<title>PAPPRITO | Kitchen Display System</title>
 
-        <div class="kds-brand-logo">
-            P
+<!-- KITCHEN DISPLAY CSS -->
+<link
+    rel="stylesheet"
+    href="../assets/css/kitchen-display.css"
+>
+
+</head><body><div class="kds-page">
+
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
+
+    <header class="kds-header">
+
+        <!-- BRAND -->
+        <div class="kds-brand">
+
+            <div class="kds-brand-logo">
+                P
+            </div>
+
+            <div class="kds-brand-text">
+
+                <h1>
+                    PAPPRITO
+                </h1>
+
+                <span>
+                    KITCHEN DISPLAY SYSTEM
+                </span>
+
+            </div>
+
         </div>
 
-        <div class="kds-brand-text">
-            <h1>PAPPRITO</h1>
-            <span>KITCHEN DISPLAY SYSTEM</span>
-        </div>
 
-    </div>
+        <!-- HEADER ACTIONS -->
+        <div class="kds-header-actions">
 
-
-    <div class="kds-header-actions">
-
-        <div
-            class="kds-clock"
-            id="kdsClock"
-        >
-            --:--:--
-        </div>
+            <!-- CLOCK -->
+            <div
+                class="kds-clock"
+                id="kdsClock"
+            >
+                --:--:--
+            </div>
 
 
-        <button
-            type="button"
-            class="kds-header-btn"
-            id="btnRefreshKDS"
-        >
-            <span>↻</span>
-            Refresh
-        </button>
-
-
-        <button
-            type="button"
-            class="kds-header-btn"
-            id="btnFullscreenKDS"
-        >
-            <span>⛶</span>
-            Fullscreen
-        </button>
-
-    </div>
-
-</div>
-
-
-<!-- =====================================================
-     MAIN KITCHEN CONTENT
-====================================================== -->
-
-<div class="kds-main">
-
-    <!-- =================================================
-         TOOLBAR
-    ================================================== -->
-
-    <section class="kds-toolbar">
-
-        <div
-            class="kds-status-tabs"
-            id="kdsStatusTabs"
-        >
-
+            <!-- REFRESH -->
             <button
                 type="button"
-                class="kds-status-tab active"
-                data-status="all"
+                class="kds-header-btn"
+                id="btnRefreshKDS"
+                title="Refresh Kitchen Display"
             >
-                All
-                <b id="countAll">0</b>
+                <span>↻</span>
+                <span>Refresh</span>
             </button>
 
 
+            <!-- FULLSCREEN -->
             <button
                 type="button"
-                class="kds-status-tab"
-                data-status="Confirmed"
+                class="kds-header-btn"
+                id="btnFullscreenKDS"
+                title="Fullscreen"
             >
-                Confirmed
-                <b id="countConfirmed">0</b>
-            </button>
-
-
-            <button
-                type="button"
-                class="kds-status-tab"
-                data-status="Preparing"
-            >
-                Preparing
-                <b id="countPreparing">0</b>
-            </button>
-
-
-            <button
-                type="button"
-                class="kds-status-tab"
-                data-status="Ready"
-            >
-                Ready
-                <b id="countReady">0</b>
+                <span>⛶</span>
+                <span>Fullscreen</span>
             </button>
 
         </div>
+
+    </header>
+
+
+    <!-- =====================================================
+         MAIN
+    ====================================================== -->
+
+    <main class="kds-main">
 
 
         <!-- =================================================
-             RIGHT SIDE FILTERS
+             TOOLBAR
         ================================================== -->
 
-        <div class="kds-toolbar-right">
+        <section class="kds-toolbar">
 
-            <select
-                id="kdsTypeFilter"
-                class="kds-type-filter"
+
+            <!-- STATUS TABS -->
+
+            <div
+                class="kds-status-tabs"
+                id="kdsStatusTabs"
             >
 
-                <option value="all">
-                    All Order Types
-                </option>
+                <!-- ALL -->
 
-                <option value="Dine-in">
-                    Dine-in
-                </option>
+                <button
+                    type="button"
+                    class="kds-status-tab active"
+                    data-status="all"
+                >
+                    All
 
-                <option value="Takeout">
-                    Takeout
-                </option>
-
-                <option value="Delivery">
-                    Delivery
-                </option>
-
-                <option value="Online">
-                    Online
-                </option>
-
-            </select>
+                    <b id="countAll">
+                        0
+                    </b>
+                </button>
 
 
-            <button
-                type="button"
-                class="kds-sound-btn"
-                id="btnKitchenSound"
-                title="Kitchen notification sound"
-            >
-                🔔
-            </button>
+                <!-- CONFIRMED -->
 
-        </div>
+                <button
+                    type="button"
+                    class="kds-status-tab"
+                    data-status="Confirmed"
+                >
+                    Confirmed
 
-    </section>
-
-
-    <!-- =================================================
-         ALERT
-    ================================================== -->
-
-    <section
-        class="kds-alert"
-        id="kdsAlert"
-        hidden
-    ></section>
+                    <b id="countConfirmed">
+                        0
+                    </b>
+                </button>
 
 
-    <!-- =================================================
-         ORDERS GRID
-    ================================================== -->
+                <!-- PREPARING -->
 
-    <section
-        class="kds-orders-grid"
-        id="kdsOrdersGrid"
-    >
+                <button
+                    type="button"
+                    class="kds-status-tab"
+                    data-status="Preparing"
+                >
+                    Preparing
 
-        <div class="kds-loading-state">
+                    <b id="countPreparing">
+                        0
+                    </b>
+                </button>
 
-            <div class="kds-spinner"></div>
 
-            <h2>
-                Loading Kitchen Orders...
-            </h2>
+                <!-- READY -->
 
-            <p>
-                Please wait while kitchen orders
-                are being loaded.
-            </p>
+                <button
+                    type="button"
+                    class="kds-status-tab"
+                    data-status="Ready"
+                >
+                    Ready
 
-        </div>
+                    <b id="countReady">
+                        0
+                    </b>
+                </button>
 
-    </section>
+            </div>
+
+
+            <!-- TOOLBAR RIGHT -->
+
+            <div class="kds-toolbar-right">
+
+
+                <!-- ORDER TYPE -->
+
+                <select
+                    id="kdsTypeFilter"
+                    class="kds-type-filter"
+                >
+
+                    <option value="all">
+                        All Order Types
+                    </option>
+
+                    <option value="Dine-in">
+                        Dine-in
+                    </option>
+
+                    <option value="Takeout">
+                        Takeout
+                    </option>
+
+                    <option value="Delivery">
+                        Delivery
+                    </option>
+
+                    <option value="Online">
+                        Online
+                    </option>
+
+                </select>
+
+
+                <!-- SOUND -->
+
+                <button
+                    type="button"
+                    class="kds-sound-btn"
+                    id="btnKitchenSound"
+                    title="Kitchen notification sound"
+                >
+                    🔔
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================================
+             ALERT
+        ================================================== -->
+
+        <section
+            class="kds-alert"
+            id="kdsAlert"
+            hidden
+        ></section>
+
+
+        <!-- =================================================
+             ORDERS GRID
+        ================================================== -->
+
+        <section
+            class="kds-orders-grid"
+            id="kdsOrdersGrid"
+        >
+
+            <!-- INITIAL LOADING -->
+
+            <div class="kds-loading-state">
+
+                <div class="kds-spinner"></div>
+
+                <h2>
+                    Loading Kitchen Orders
+                </h2>
+
+                <p>
+                    Please wait while the kitchen orders are loading...
+                </p>
+
+            </div>
+
+        </section>
+
+    </main>
 
 </div>
 
-</section><!-- =========================================================
-     KITCHEN NOTIFICATION SOUND
 
-     Optional:
-     If the sound file does not exist, the JS will simply
-     continue without sound.
-========================================================= --><audio
-id="kdsNotificationSound"
-preload="auto"
+<!-- =========================================================
+     FIREBASE
+========================================================== -->
 
-«»
+<script
+    src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"
+></script>
 
-<source
-    src="../assets/sounds/kitchen-notification.mp3"
-    type="audio/mpeg"
->
-
-</audio><!-- =========================================================
-     KITCHEN DISPLAY INITIALIZATION
-
-     Firebase SDK and firebase-config.js should already be
-     loaded by the PAPPRITO ERP main application.
-
-     Only load the KDS JS here.
-========================================================= --><script>
-(function () {
-
-    function loadKitchenDisplayScript() {
-
-        if (
-            typeof window.initializeKitchenDisplay ===
-            "function"
-        ) {
-            return;
-        }
+<script
+    src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"
+></script>
 
 
-        if (
-            document.querySelector(
-                'script[data-kds-script="true"]'
-            )
-        ) {
-            return;
-        }
+<!-- =========================================================
+     PAPPRITO FIREBASE CONFIG
+========================================================== -->
+
+<script src="../firebase/firebase-config.js"></script>
 
 
-        const script =
-            document.createElement("script");
+<!-- =========================================================
+     KITCHEN DISPLAY JAVASCRIPT
+========================================================== -->
+
+<script src="../assets/js/kitchen-display.js"></script>
 
 
-        script.src =
-            "assets/js/kitchen-display.js";
+<!-- =========================================================
+     SAFETY CHECK
+========================================================== -->
 
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
 
-        script.dataset.kdsScript =
-            "true";
+        /*
+         * The Kitchen Display JavaScript should initialize
+         * automatically.
+         *
+         * This fallback only shows an error if the JS file
+         * failed to load.
+         */
 
-
-        script.onload = function () {
+        setTimeout(function () {
 
             if (
-                typeof window.initializeKitchenDisplay ===
+                typeof window.initializeKitchenDisplay !==
                 "function"
             ) {
 
-                window.initializeKitchenDisplay();
+                const alertBox =
+                    document.getElementById("kdsAlert");
+
+                if (alertBox) {
+
+                    alertBox.hidden = false;
+
+                    alertBox.className =
+                        "kds-alert error";
+
+                    alertBox.textContent =
+                        "Kitchen Display JavaScript failed to load. Please check assets/js/kitchen-display.js";
+
+                }
 
             }
 
-        };
+        }, 1500);
 
-
-        script.onerror = function () {
-
-            const alert =
-                document.getElementById(
-                    "kdsAlert"
-                );
-
-
-            if (alert) {
-
-                alert.hidden = false;
-
-                alert.className =
-                    "kds-alert error";
-
-                alert.textContent =
-                    "Unable to load Kitchen Display System.";
-
-            }
-
-        };
-
-
-        document.body.appendChild(script);
-
-    }
-
-
-    if (
-        document.readyState ===
-        "loading"
-    ) {
-
-        document.addEventListener(
-            "DOMContentLoaded",
-            loadKitchenDisplayScript,
-            {
-                once: true
-            }
-        );
-
-    } else {
-
-        loadKitchenDisplayScript();
-
-    }
-
-})();
+    });
 </script>
+
+</body></html>
