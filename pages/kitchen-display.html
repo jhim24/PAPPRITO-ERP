@@ -1,0 +1,241 @@
+<!DOCTYPE html><html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#d71920">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<title>PAPPRITO | Kitchen Display</title>
+
+<link rel="stylesheet" href="../assets/css/kitchen-display.css">
+
+</head><body><!-- =====================================================
+     KITCHEN DISPLAY HEADER
+====================================================== -->
+
+<header class="kds-header">
+
+    <div class="kds-brand">
+
+        <div class="kds-brand-logo">
+            P
+        </div>
+
+        <div class="kds-brand-text">
+            <h1>PAPPRITO</h1>
+            <span>KITCHEN DISPLAY SYSTEM</span>
+        </div>
+
+    </div>
+
+
+    <div class="kds-header-actions">
+
+        <div class="kds-clock" id="kdsClock">
+            --:--:--
+        </div>
+
+        <button
+            type="button"
+            class="kds-header-btn"
+            id="btnRefreshKDS"
+        >
+            <span>↻</span>
+            Refresh
+        </button>
+
+        <button
+            type="button"
+            class="kds-header-btn"
+            id="btnFullscreenKDS"
+        >
+            <span>⛶</span>
+            Fullscreen
+        </button>
+
+    </div>
+
+</header>
+
+
+<!-- =====================================================
+     MAIN CONTENT
+====================================================== -->
+
+<main class="kds-main">
+
+
+    <!-- =================================================
+         STATUS / FILTER TOOLBAR
+    ================================================== -->
+
+    <section class="kds-toolbar">
+
+        <div
+            class="kds-status-tabs"
+            id="kdsStatusTabs"
+        >
+
+            <button
+                type="button"
+                class="kds-status-tab active"
+                data-status="all"
+            >
+                All
+                <b id="countAll">0</b>
+            </button>
+
+
+            <button
+                type="button"
+                class="kds-status-tab"
+                data-status="Confirmed"
+            >
+                Confirmed
+                <b id="countConfirmed">0</b>
+            </button>
+
+
+            <button
+                type="button"
+                class="kds-status-tab"
+                data-status="Preparing"
+            >
+                Preparing
+                <b id="countPreparing">0</b>
+            </button>
+
+
+            <button
+                type="button"
+                class="kds-status-tab"
+                data-status="Ready"
+            >
+                Ready
+                <b id="countReady">0</b>
+            </button>
+
+        </div>
+
+
+        <div class="kds-toolbar-right">
+
+            <select
+                id="kdsTypeFilter"
+                class="kds-type-filter"
+            >
+
+                <option value="all">
+                    All Order Types
+                </option>
+
+                <option value="Dine-in">
+                    Dine-in
+                </option>
+
+                <option value="Takeout">
+                    Takeout
+                </option>
+
+                <option value="Delivery">
+                    Delivery
+                </option>
+
+                <option value="Online">
+                    Online
+                </option>
+
+            </select>
+
+
+            <button
+                type="button"
+                class="kds-sound-btn"
+                id="btnKitchenSound"
+                title="Kitchen notification sound"
+            >
+                🔔
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <!-- =================================================
+         ALERT
+    ================================================== -->
+
+    <section
+        class="kds-alert"
+        id="kdsAlert"
+        hidden
+    ></section>
+
+
+    <!-- =================================================
+         ORDERS GRID
+    ================================================== -->
+
+    <section
+        class="kds-orders-grid"
+        id="kdsOrdersGrid"
+    >
+
+        <div class="kds-loading-state">
+
+            <div class="kds-spinner"></div>
+
+            <h2>
+                Loading Kitchen Orders...
+            </h2>
+
+            <p>
+                Please wait while orders are being loaded.
+            </p>
+
+        </div>
+
+    </section>
+
+
+</main>
+
+
+<!-- =====================================================
+     KITCHEN NOTIFICATION SOUND
+====================================================== -->
+
+<audio
+    id="kdsNotificationSound"
+    preload="auto"
+>
+
+    <source
+        src="../assets/sounds/kitchen-notification.mp3"
+        type="audio/mpeg"
+    >
+
+</audio>
+
+
+<!-- =====================================================
+     FIREBASE
+====================================================== -->
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+
+<!-- PAPPRITO FIREBASE CONFIG -->
+
+<script src="../firebase/firebase-config.js"></script>
+
+
+<!-- KITCHEN DISPLAY JS -->
+
+<script src="../assets/js/kitchen-display.js"></script>
+
+</body>
+</html>
