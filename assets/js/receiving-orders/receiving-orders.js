@@ -4,7 +4,7 @@
    File:
    assets/js/receiving-orders/receiving-orders.js
 
-   FEATURES:
+   UPDATED FEATURES:
    - Firebase realtime orders
    - Search
    - Status filter
@@ -13,9 +13,13 @@
    - View order
    - Accept order
    - Reject order
+   - Delete individual order
+   - Delete old completed/cancelled orders
    - Print order
    - Pagination
    - Responsive modal
+   - 3 cards per row / 2 rows desktop
+   - Customized items / drinks / add-ons support
 ========================================================== */
 
 "use strict";
@@ -44,6 +48,8 @@ let receivingCurrentOrderId = null;
 
 let receivingOrdersListener = null;
 
+let receivingEventsBound = false;
+
 
 /* ==========================================================
    INITIALIZE
@@ -61,9 +67,232 @@ function initializeReceivingOrders() {
     receivingCurrentOrderId = null;
 
 
+    injectReceivingOrdersStyles();
+
     bindReceivingOrdersEvents();
 
+    createDeleteOldOrdersButton();
+
     loadReceivingOrders();
+
+}
+
+
+/* ==========================================================
+   INJECT RESPONSIVE CARD STYLES
+========================================================== */
+
+function injectReceivingOrdersStyles() {
+
+    if (
+        document.getElementById(
+            "receivingOrdersInjectedStyles"
+        )
+    ) {
+
+        return;
+
+    }
+
+
+    const style =
+        document.createElement("style");
+
+
+    style.id =
+        "receivingOrdersInjectedStyles";
+
+
+    style.textContent = `
+
+        /* ==================================================
+           STATISTICS CARDS
+        ================================================== */
+
+        .receiving-stat-grid {
+
+            display: grid !important;
+
+            grid-template-columns:
+                repeat(3, minmax(0, 1fr)) !important;
+
+            gap: 16px !important;
+
+            width: 100%;
+
+        }
+
+
+        .receiving-stat-card {
+
+            min-width: 0;
+
+            width: 100%;
+
+        }
+
+
+        /* ==================================================
+           DELETE BUTTON
+        ================================================== */
+
+        .receiving-action-delete {
+
+            background: #fee2e2 !important;
+
+            color: #dc2626 !important;
+
+            border: 1px solid #fecaca !important;
+
+        }
+
+
+        .receiving-action-delete:hover {
+
+            background: #dc2626 !important;
+
+            color: #ffffff !important;
+
+        }
+
+
+        .receiving-delete-old-button {
+
+            background: #dc2626 !important;
+
+            color: #ffffff !important;
+
+            border: 0 !important;
+
+        }
+
+
+        .receiving-delete-old-button:hover {
+
+            background: #b91c1c !important;
+
+        }
+
+
+        .receiving-delete-old-button:disabled {
+
+            opacity: .55;
+
+            cursor: not-allowed;
+
+        }
+
+
+        /* ==================================================
+           CUSTOMIZATION DISPLAY
+        ================================================== */
+
+        .receiving-item-customization {
+
+            margin-top: 5px;
+
+            font-size: 11px;
+
+            line-height: 1.5;
+
+            color: #6b7280;
+
+        }
+
+
+        .receiving-item-customization strong {
+
+            color: #374151;
+
+        }
+
+
+        .receiving-item-addon {
+
+            display: block;
+
+        }
+
+
+        /* ==================================================
+           TABLE ACTIONS
+        ================================================== */
+
+        .receiving-order-actions {
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: flex-start;
+
+            gap: 5px;
+
+            flex-wrap: wrap;
+
+        }
+
+
+        /* ==================================================
+           TABLET
+        ================================================== */
+
+        @media (max-width: 900px) {
+
+            .receiving-stat-grid {
+
+                grid-template-columns:
+                    repeat(2, minmax(0, 1fr)) !important;
+
+            }
+
+        }
+
+
+        /* ==================================================
+           MOBILE
+        ================================================== */
+
+        @media (max-width: 600px) {
+
+            .receiving-stat-grid {
+
+                grid-template-columns:
+                    repeat(2, minmax(0, 1fr)) !important;
+
+                gap: 10px !important;
+
+            }
+
+
+            .receiving-stat-card {
+
+                min-height: 90px;
+
+            }
+
+
+            .receiving-order-actions {
+
+                gap: 4px;
+
+            }
+
+
+            .receiving-action-btn {
+
+                width: 34px;
+
+                height: 34px;
+
+            }
+
+        }
+
+    `;
+
+
+    document.head.appendChild(style);
 
 }
 
@@ -73,6 +302,15 @@ function initializeReceivingOrders() {
 ========================================================== */
 
 function bindReceivingOrdersEvents() {
+
+    if (receivingEventsBound) {
+
+        return;
+
+    }
+
+
+    receivingEventsBound = true;
 
 
     const search =
@@ -276,6 +514,78 @@ function bindReceivingOrdersEvents() {
             }
 
         }
+    );
+
+}
+
+
+/* ==========================================================
+   CREATE DELETE OLD ORDERS BUTTON
+========================================================== */
+
+function createDeleteOldOrdersButton() {
+
+    const headerActions =
+        document.querySelector(
+            ".receiving-orders-header-actions"
+        );
+
+
+    if (!headerActions) {
+
+        return;
+
+    }
+
+
+    if (
+        document.getElementById(
+            "btnDeleteOldReceivingOrders"
+        )
+    ) {
+
+        return;
+
+    }
+
+
+    const button =
+        document.createElement("button");
+
+
+    button.type =
+        "button";
+
+
+    button.id =
+        "btnDeleteOldReceivingOrders";
+
+
+    button.className =
+        "receiving-btn receiving-delete-old-button";
+
+
+    button.innerHTML = `
+
+        <i class="fa-solid fa-trash-can"></i>
+
+        <span>
+
+            Delete Old Orders
+
+        </span>
+
+    `;
+
+
+    button.addEventListener(
+        "click",
+        deleteOldReceivingOrders
+    );
+
+
+    headerActions.appendChild(
+        button
     );
 
 }
@@ -488,9 +798,23 @@ function normalizeReceivingOrders(
                 );
 
 
+            /*
+             * IMPORTANT:
+             * Firebase key is always retained.
+             * This makes delete/update reliable.
+             */
+
+            order.firebaseKey =
+                key;
+
+
             order.id =
-                raw.id ||
+                key;
+
+
+            order.orderId =
                 raw.orderId ||
+                raw.id ||
                 key;
 
 
@@ -499,7 +823,8 @@ function normalizeReceivingOrders(
                 raw.orderNo ||
                 raw.invoiceNumber ||
                 raw.invoiceNo ||
-                order.id;
+                raw.orderId ||
+                key;
 
 
             order.customerName =
@@ -762,11 +1087,19 @@ function normalizeOrderItems(
         items.forEach(
             function (item) {
 
-                result.push(
+                const normalized =
                     normalizeSingleItem(
                         item
-                    )
-                );
+                    );
+
+
+                if (normalized) {
+
+                    result.push(
+                        normalized
+                    );
+
+                }
 
             }
         );
@@ -784,11 +1117,19 @@ function normalizeOrderItems(
         Object.keys(items).forEach(
             function (key) {
 
-                result.push(
+                const normalized =
                     normalizeSingleItem(
                         items[key]
-                    )
-                );
+                    );
+
+
+                if (normalized) {
+
+                    result.push(
+                        normalized
+                    );
+
+                }
 
             }
         );
@@ -814,18 +1155,22 @@ function normalizeSingleItem(
 
 
     const quantity =
-        getNumber(
-            item.quantity ||
-            item.qty ||
-            1
+        Math.max(
+            1,
+            getNumber(
+                item.quantity ||
+                item.qty ||
+                1
+            )
         );
 
 
     const price =
         getNumber(
+            item.unitPrice ||
             item.price ||
             item.sellingPrice ||
-            item.unitPrice
+            item.basePrice
         );
 
 
@@ -840,7 +1185,103 @@ function normalizeSingleItem(
         );
 
 
+    const customization =
+        item.customization ||
+        null;
+
+
+    let selectedDrink =
+        item.selectedDrink ||
+        null;
+
+
+    let selectedAddons =
+        item.selectedAddons ||
+        item.addons ||
+        [];
+
+
+    if (
+        !Array.isArray(
+            selectedAddons
+        )
+    ) {
+
+        if (
+            typeof selectedAddons === "object" &&
+            selectedAddons !== null
+        ) {
+
+            selectedAddons =
+                Object.values(
+                    selectedAddons
+                );
+
+        }
+
+        else {
+
+            selectedAddons = [];
+
+        }
+
+    }
+
+
+    /*
+     * Some checkout versions store drink
+     * and addons inside customization.
+     */
+
+    if (
+        !selectedDrink &&
+        customization &&
+        customization.selectedDrink
+    ) {
+
+        selectedDrink =
+            customization.selectedDrink;
+
+    }
+
+
+    if (
+        !selectedDrink &&
+        customization &&
+        customization.drink
+    ) {
+
+        selectedDrink =
+            customization.drink;
+
+    }
+
+
+    if (
+        !selectedAddons.length &&
+        customization &&
+        Array.isArray(
+            customization.selectedAddons
+        )
+    ) {
+
+        selectedAddons =
+            customization.selectedAddons;
+
+    }
+
+
     return {
+
+        id:
+            item.id ||
+            item.productId ||
+            "",
+
+        productId:
+            item.productId ||
+            item.id ||
+            "",
 
         name:
             item.name ||
@@ -848,13 +1289,22 @@ function normalizeSingleItem(
             "Product",
 
         quantity:
-            quantity || 1,
+            quantity,
 
         price:
             price,
 
         amount:
-            amount
+            amount,
+
+        customization:
+            customization,
+
+        selectedDrink:
+            selectedDrink,
+
+        selectedAddons:
+            selectedAddons
 
     };
 
@@ -972,6 +1422,33 @@ function getTimestamp(
     }
 
 
+    if (
+        typeof value === "object" &&
+        value &&
+        typeof value.toDate === "function"
+    ) {
+
+        return value.toDate().getTime();
+
+    }
+
+
+    const numeric =
+        Number(value);
+
+
+    if (
+        Number.isFinite(
+            numeric
+        ) &&
+        numeric > 0
+    ) {
+
+        return numeric;
+
+    }
+
+
     const timestamp =
         new Date(
             value
@@ -1020,8 +1497,7 @@ function applyReceivingOrderFilters() {
 
     const search =
         (
-            searchElement
-                ?.value ||
+            searchElement?.value ||
             ""
         )
         .trim()
@@ -1029,14 +1505,12 @@ function applyReceivingOrderFilters() {
 
 
     const status =
-        statusElement
-            ?.value ||
+        statusElement?.value ||
         "all";
 
 
     const type =
-        typeElement
-            ?.value ||
+        typeElement?.value ||
         "all";
 
 
@@ -1290,7 +1764,7 @@ function renderReceivingOrderRow(
         orderType
             .toLowerCase()
             .replace(
-                "-",
+                /\s+/g,
                 "-"
             );
 
@@ -1495,6 +1969,8 @@ function renderReceivingOrderRow(
                     class="receiving-order-actions"
                 >
 
+                    <!-- VIEW -->
+
                     <button
                         type="button"
                         class="
@@ -1503,7 +1979,7 @@ function renderReceivingOrderRow(
                         "
                         title="View Order"
                         onclick="viewReceivingOrder('${escapeJs(
-                            order.id
+                            order.firebaseKey
                         )}')"
                     >
 
@@ -1513,6 +1989,8 @@ function renderReceivingOrderRow(
 
                     </button>
 
+
+                    <!-- ACCEPT -->
 
                     ${
                         order.status === "New"
@@ -1525,7 +2003,7 @@ function renderReceivingOrderRow(
                                     "
                                     title="Accept Order"
                                     onclick="acceptReceivingOrder('${escapeJs(
-                                        order.id
+                                        order.firebaseKey
                                     )}')"
                                 >
 
@@ -1534,8 +2012,16 @@ function renderReceivingOrderRow(
                                     ></i>
 
                                 </button>
+                            `
+                            : ""
+                    }
 
 
+                    <!-- REJECT -->
+
+                    ${
+                        order.status === "New"
+                            ? `
                                 <button
                                     type="button"
                                     class="
@@ -1544,7 +2030,7 @@ function renderReceivingOrderRow(
                                     "
                                     title="Reject Order"
                                     onclick="rejectReceivingOrder('${escapeJs(
-                                        order.id
+                                        order.firebaseKey
                                     )}')"
                                 >
 
@@ -1556,6 +2042,27 @@ function renderReceivingOrderRow(
                             `
                             : ""
                     }
+
+
+                    <!-- DELETE -->
+
+                    <button
+                        type="button"
+                        class="
+                            receiving-action-btn
+                            receiving-action-delete
+                        "
+                        title="Delete Order"
+                        onclick="deleteReceivingOrder('${escapeJs(
+                            order.firebaseKey
+                        )}')"
+                    >
+
+                        <i
+                            class="fa-solid fa-trash-can"
+                        ></i>
+
+                    </button>
 
                 </div>
 
@@ -1651,6 +2158,12 @@ function updateReceivingStatistics() {
     setReceivingText(
         "receivingConfirmedOrders",
         counts.Confirmed
+    );
+
+
+    setReceivingText(
+        "receivingPreparingOrders",
+        counts.Preparing
     );
 
 
@@ -1979,7 +2492,7 @@ function viewReceivingOrder(
 
 
     receivingCurrentOrderId =
-        order.id;
+        order.firebaseKey;
 
 
     setReceivingText(
@@ -2140,15 +2653,27 @@ function renderReceivingOrderItems(
             .map(
                 function (item) {
 
+                    const customizationHtml =
+                        buildReceivingItemCustomization(
+                            item
+                        );
+
+
                     return `
 
                         <tr>
 
                             <td>
 
-                                ${escapeReceivingHtml(
-                                    item.name
-                                )}
+                                <div>
+
+                                    ${escapeReceivingHtml(
+                                        item.name
+                                    )}
+
+                                </div>
+
+                                ${customizationHtml}
 
                             </td>
 
@@ -2190,6 +2715,268 @@ function renderReceivingOrderItems(
                 }
             )
             .join("");
+
+}
+
+
+/* ==========================================================
+   ITEM CUSTOMIZATION
+========================================================== */
+
+function buildReceivingItemCustomization(
+    item
+) {
+
+    let html = "";
+
+
+    const drink =
+        getCustomizationName(
+            item.selectedDrink
+        );
+
+
+    if (drink) {
+
+        html += `
+
+            <span
+                class="receiving-item-addon"
+            >
+
+                <strong>
+                    Drink:
+                </strong>
+
+                ${escapeReceivingHtml(
+                    drink
+                )}
+
+            </span>
+
+        `;
+
+    }
+
+
+    const addons =
+        Array.isArray(
+            item.selectedAddons
+        )
+            ? item.selectedAddons
+            : [];
+
+
+    const addonNames =
+        addons
+            .map(
+                function (addon) {
+
+                    return getCustomizationName(
+                        addon
+                    );
+
+                }
+            )
+            .filter(
+                Boolean
+            );
+
+
+    if (addonNames.length) {
+
+        html += `
+
+            <span
+                class="receiving-item-addon"
+            >
+
+                <strong>
+                    Add-ons:
+                </strong>
+
+                ${escapeReceivingHtml(
+                    addonNames.join(", ")
+                )}
+
+            </span>
+
+        `;
+
+    }
+
+
+    if (
+        item.customization &&
+        typeof item.customization === "object"
+    ) {
+
+        const custom =
+            item.customization;
+
+
+        if (
+            !drink &&
+            custom.drink
+        ) {
+
+            const customDrink =
+                getCustomizationName(
+                    custom.drink
+                );
+
+
+            if (customDrink) {
+
+                html += `
+
+                    <span
+                        class="receiving-item-addon"
+                    >
+
+                        <strong>
+                            Drink:
+                        </strong>
+
+                        ${escapeReceivingHtml(
+                            customDrink
+                        )}
+
+                    </span>
+
+                `;
+
+            }
+
+        }
+
+
+        if (
+            !addonNames.length &&
+            Array.isArray(
+                custom.addons
+            )
+        ) {
+
+            const names =
+                custom.addons
+                    .map(
+                        function (addon) {
+
+                            return getCustomizationName(
+                                addon
+                            );
+
+                        }
+                    )
+                    .filter(
+                        Boolean
+                    );
+
+
+            if (names.length) {
+
+                html += `
+
+                    <span
+                        class="receiving-item-addon"
+                    >
+
+                        <strong>
+                            Add-ons:
+                        </strong>
+
+                        ${escapeReceivingHtml(
+                            names.join(", ")
+                        )}
+
+                    </span>
+
+                `;
+
+            }
+
+        }
+
+    }
+
+
+    if (!html) {
+
+        return "";
+
+    }
+
+
+    return `
+
+        <div
+            class="receiving-item-customization"
+        >
+
+            ${html}
+
+        </div>
+
+    `;
+
+}
+
+
+/* ==========================================================
+   GET CUSTOMIZATION NAME
+========================================================== */
+
+function getCustomizationName(
+    value
+) {
+
+    if (!value) {
+
+        return "";
+
+    }
+
+
+    if (
+        typeof value === "string"
+    ) {
+
+        return value.trim();
+
+    }
+
+
+    if (
+        typeof value === "number"
+    ) {
+
+        return String(
+            value
+        );
+
+    }
+
+
+    if (
+        typeof value === "object"
+    ) {
+
+        return (
+            value.name ||
+            value.title ||
+            value.label ||
+            value.productName ||
+            value.itemName ||
+            ""
+        )
+        .toString()
+        .trim();
+
+    }
+
+
+    return "";
 
 }
 
@@ -2434,7 +3221,7 @@ async function updateReceivingOrderStatus(
             .ref(
                 RECEIVING_ORDERS_PATH +
                 "/" +
-                receivingCurrentOrderId
+                order.firebaseKey
             )
             .update({
 
@@ -2465,7 +3252,7 @@ async function updateReceivingOrderStatus(
 
         console.log(
             "Order status updated:",
-            receivingCurrentOrderId,
+            order.firebaseKey,
             newStatus
         );
 
@@ -2491,6 +3278,314 @@ async function updateReceivingOrderStatus(
 
 
 /* ==========================================================
+   DELETE SINGLE ORDER
+========================================================== */
+
+async function deleteReceivingOrder(
+    orderId
+) {
+
+    if (
+        typeof db === "undefined" ||
+        !db
+    ) {
+
+        showReceivingAlert(
+            "Firebase Database is not initialized.",
+            "error"
+        );
+
+        return;
+
+    }
+
+
+    const order =
+        findReceivingOrder(
+            orderId
+        );
+
+
+    if (!order) {
+
+        showReceivingAlert(
+            "Order not found.",
+            "error"
+        );
+
+        return;
+
+    }
+
+
+    const confirmed =
+        window.confirm(
+            "Delete order " +
+            order.orderNumber +
+            "?\n\nThis action cannot be undone."
+        );
+
+
+    if (!confirmed) {
+
+        return;
+
+    }
+
+
+    try {
+
+        await db
+            .ref(
+                RECEIVING_ORDERS_PATH +
+                "/" +
+                order.firebaseKey
+            )
+            .remove();
+
+
+        if (
+            receivingCurrentOrderId ===
+            order.firebaseKey
+        ) {
+
+            receivingCurrentOrderId =
+                null;
+
+            closeReceivingOrderModal();
+
+        }
+
+
+        showReceivingAlert(
+            "Order " +
+            order.orderNumber +
+            " was deleted successfully.",
+            "success"
+        );
+
+
+        console.log(
+            "Order deleted:",
+            order.firebaseKey
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Delete Receiving Order Error:",
+            error
+        );
+
+
+        showReceivingAlert(
+            error.message ||
+            "Unable to delete order.",
+            "error"
+        );
+
+    }
+
+}
+
+
+/* ==========================================================
+   DELETE OLD ORDERS
+========================================================== */
+
+async function deleteOldReceivingOrders() {
+
+    if (
+        typeof db === "undefined" ||
+        !db
+    ) {
+
+        showReceivingAlert(
+            "Firebase Database is not initialized.",
+            "error"
+        );
+
+        return;
+
+    }
+
+
+    /*
+     * Only Completed and Cancelled orders
+     * are considered OLD orders.
+     *
+     * New / Confirmed / Preparing / Ready
+     * orders are protected.
+     */
+
+    const oldOrders =
+        receivingOrders.filter(
+            function (order) {
+
+                return (
+                    order.status === "Completed" ||
+                    order.status === "Cancelled"
+                );
+
+            }
+        );
+
+
+    if (!oldOrders.length) {
+
+        showReceivingAlert(
+            "There are no Completed or Cancelled old orders to delete.",
+            "success"
+        );
+
+        return;
+
+    }
+
+
+    const confirmed =
+        window.confirm(
+            "Delete " +
+            oldOrders.length +
+            " old order(s)?\n\n" +
+            "Only COMPLETED and CANCELLED orders will be deleted.\n\n" +
+            "This action cannot be undone."
+        );
+
+
+    if (!confirmed) {
+
+        return;
+
+    }
+
+
+    const button =
+        document.getElementById(
+            "btnDeleteOldReceivingOrders"
+        );
+
+
+    if (button) {
+
+        button.disabled = true;
+
+        button.innerHTML = `
+
+            <i class="fa-solid fa-spinner fa-spin"></i>
+
+            <span>
+                Deleting...
+            </span>
+
+        `;
+
+    }
+
+
+    try {
+
+        const updates = {};
+
+
+        oldOrders.forEach(
+            function (order) {
+
+                if (
+                    order.firebaseKey
+                ) {
+
+                    updates[
+                        order.firebaseKey
+                    ] = null;
+
+                }
+
+            }
+        );
+
+
+        if (
+            Object.keys(
+                updates
+            ).length === 0
+        ) {
+
+            throw new Error(
+                "No valid Firebase order keys were found."
+            );
+
+        }
+
+
+        await db
+            .ref(
+                RECEIVING_ORDERS_PATH
+            )
+            .update(
+                updates
+            );
+
+
+        receivingCurrentPage = 1;
+
+
+        showReceivingAlert(
+            oldOrders.length +
+            " old order(s) deleted successfully.",
+            "success"
+        );
+
+
+        console.log(
+            "Old orders deleted:",
+            oldOrders.length
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Delete Old Orders Error:",
+            error
+        );
+
+
+        showReceivingAlert(
+            error.message ||
+            "Unable to delete old orders.",
+            "error"
+        );
+
+    }
+
+    finally {
+
+        if (button) {
+
+            button.disabled = false;
+
+            button.innerHTML = `
+
+                <i class="fa-solid fa-trash-can"></i>
+
+                <span>
+                    Delete Old Orders
+                </span>
+
+            `;
+
+        }
+
+    }
+
+}
+
+
+/* ==========================================================
    FIND ORDER
 ========================================================== */
 
@@ -2503,7 +3598,7 @@ function findReceivingOrder(
 
             return (
                 String(
-                    order.id
+                    order.firebaseKey
                 ) ===
                 String(
                     orderId
@@ -2549,6 +3644,12 @@ function printReceivingOrder() {
             .map(
                 function (item) {
 
+                    const customization =
+                        buildReceivingPrintCustomization(
+                            item
+                        );
+
+
                     return `
 
                         <tr>
@@ -2558,6 +3659,8 @@ function printReceivingOrder() {
                                 ${escapeReceivingHtml(
                                     item.name
                                 )}
+
+                                ${customization}
 
                             </td>
 
@@ -2724,12 +3827,26 @@ function printReceivingOrder() {
 
                     text-align: left;
 
+                    vertical-align: top;
+
                 }
 
                 th:last-child,
                 td:last-child {
 
                     text-align: right;
+
+                }
+
+                .custom {
+
+                    color: #666;
+
+                    font-size: 10px;
+
+                    margin-top: 3px;
+
+                    line-height: 1.4;
 
                 }
 
@@ -3031,6 +4148,89 @@ function printReceivingOrder() {
 
 
 /* ==========================================================
+   PRINT CUSTOMIZATION
+========================================================== */
+
+function buildReceivingPrintCustomization(
+    item
+) {
+
+    const parts = [];
+
+
+    const drink =
+        getCustomizationName(
+            item.selectedDrink
+        );
+
+
+    if (drink) {
+
+        parts.push(
+            "Drink: " +
+            drink
+        );
+
+    }
+
+
+    const addons =
+        Array.isArray(
+            item.selectedAddons
+        )
+            ? item.selectedAddons
+            : [];
+
+
+    const addonNames =
+        addons
+            .map(
+                function (addon) {
+
+                    return getCustomizationName(
+                        addon
+                    );
+
+                }
+            )
+            .filter(
+                Boolean
+            );
+
+
+    if (addonNames.length) {
+
+        parts.push(
+            "Add-ons: " +
+            addonNames.join(", ")
+        );
+
+    }
+
+
+    if (!parts.length) {
+
+        return "";
+
+    }
+
+
+    return `
+
+        <div class="custom">
+
+            ${escapeReceivingHtml(
+                parts.join(" | ")
+            )}
+
+        </div>
+
+    `;
+
+}
+
+
+/* ==========================================================
    DATE FORMAT
 ========================================================== */
 
@@ -3049,13 +4249,13 @@ function formatReceivingDate(
 
 
     if (
-        typeof value === "number"
+        typeof value === "object" &&
+        value &&
+        typeof value.toDate === "function"
     ) {
 
         date =
-            new Date(
-                value
-            );
+            value.toDate();
 
     }
 
@@ -3370,6 +4570,10 @@ function destroyReceivingOrders() {
     receivingCurrentOrderId =
         null;
 
+
+    receivingEventsBound =
+        false;
+
 }
 
 
@@ -3391,6 +4595,12 @@ window.acceptReceivingOrder =
 
 window.rejectReceivingOrder =
     rejectReceivingOrder;
+
+window.deleteReceivingOrder =
+    deleteReceivingOrder;
+
+window.deleteOldReceivingOrders =
+    deleteOldReceivingOrders;
 
 window.changeReceivingOrderPage =
     changeReceivingOrderPage;
