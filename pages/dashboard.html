@@ -3,6 +3,127 @@
      PREMIUM FULL-SCREEN DASHBOARD
 ========================================== -->
 
+<style>
+
+/* ==========================================
+   QUICK SUMMARY
+   PC / LAPTOP / TABLET
+   4 CARDS PER ROW
+========================================== */
+
+.dashboard-stats {
+
+    width: 100%;
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+
+    gap: 20px;
+
+    box-sizing: border-box;
+
+}
+
+
+/* ==========================================
+   STAT CARD
+========================================== */
+
+.dashboard-stats .premium-stat-card {
+
+    width: 100%;
+
+    min-width: 0;
+
+    box-sizing: border-box;
+
+}
+
+
+/* ==========================================
+   TABLET
+   KEEP 4 CARDS PER ROW
+========================================== */
+
+@media (min-width: 769px) and (max-width: 1100px) {
+
+    .dashboard-stats {
+
+        grid-template-columns:
+            repeat(4, minmax(0, 1fr));
+
+        gap: 12px;
+
+    }
+
+}
+
+
+/* ==========================================
+   MOBILE
+   2 CARDS PER ROW
+========================================== */
+
+@media (max-width: 768px) {
+
+    .dashboard-stats {
+
+        width: 100%;
+
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+
+        gap: 12px;
+
+    }
+
+
+    .dashboard-stats .premium-stat-card {
+
+        width: 100%;
+
+        min-width: 0;
+
+    }
+
+}
+
+
+/* ==========================================
+   SMALL MOBILE
+   STILL 2 CARDS PER ROW
+========================================== */
+
+@media (max-width: 480px) {
+
+    .dashboard-stats {
+
+        gap: 10px;
+
+    }
+
+}
+
+
+/* ==========================================
+   VERY SMALL MOBILE
+========================================== */
+
+@media (max-width: 360px) {
+
+    .dashboard-stats {
+
+        gap: 8px;
+
+    }
+
+}
+
+</style>
+
+
 <div class="papprito-dashboard">
 
     <!-- ======================================
@@ -18,6 +139,7 @@
             </div>
 
             <div>
+
                 <span class="hero-label">
                     PAPPRITO RESTAURANT ERP
                 </span>
@@ -30,9 +152,11 @@
                     Manage your restaurant operations,
                     sales, products and inventory in one place.
                 </p>
+
             </div>
 
         </div>
+
 
         <button
             class="premium-order-btn"
@@ -41,7 +165,9 @@
 
             <i class="fa-solid fa-cart-plus"></i>
 
-            <span>New Order</span>
+            <span>
+                New Order
+            </span>
 
         </button>
 
@@ -54,34 +180,50 @@
 
     <section class="dashboard-stats">
 
-        <!-- SALES -->
+
+        <!-- ==================================
+             SALES
+        =================================== -->
 
         <div class="premium-stat-card sales-card">
 
             <div class="stat-top">
 
                 <div class="stat-icon">
+
                     <i class="fa-solid fa-peso-sign"></i>
+
                 </div>
 
                 <span class="stat-badge">
+
                     Today
+
                 </span>
 
             </div>
 
+
             <div class="stat-content">
 
                 <span class="stat-label">
+
                     Today's Sales
+
                 </span>
 
+
                 <h2 id="todaySales">
+
                     ₱0.00
+
                 </h2>
 
+
                 <span class="stat-description">
+
                     Total sales for today
+
                 </span>
 
             </div>
@@ -89,34 +231,50 @@
         </div>
 
 
-        <!-- ORDERS -->
+        <!-- ==================================
+             ORDERS
+        =================================== -->
 
         <div class="premium-stat-card orders-card">
 
             <div class="stat-top">
 
                 <div class="stat-icon">
+
                     <i class="fa-solid fa-cart-shopping"></i>
+
                 </div>
 
+
                 <span class="stat-badge">
+
                     Today
+
                 </span>
 
             </div>
 
+
             <div class="stat-content">
 
                 <span class="stat-label">
+
                     Orders Today
+
                 </span>
 
+
                 <h2 id="todayOrders">
+
                     0
+
                 </h2>
 
+
                 <span class="stat-description">
+
                     Orders processed today
+
                 </span>
 
             </div>
@@ -124,34 +282,50 @@
         </div>
 
 
-        <!-- TABLES -->
+        <!-- ==================================
+             TABLES
+        =================================== -->
 
         <div class="premium-stat-card tables-card">
 
             <div class="stat-top">
 
                 <div class="stat-icon">
+
                     <i class="fa-solid fa-utensils"></i>
+
                 </div>
 
+
                 <span class="stat-badge">
+
                     Live
+
                 </span>
 
             </div>
 
+
             <div class="stat-content">
 
                 <span class="stat-label">
+
                     Occupied Tables
+
                 </span>
 
+
                 <h2 id="occupiedTables">
+
                     0
+
                 </h2>
 
+
                 <span class="stat-description">
+
                     Currently occupied
+
                 </span>
 
             </div>
@@ -159,34 +333,50 @@
         </div>
 
 
-        <!-- PRODUCTS -->
+        <!-- ==================================
+             PRODUCTS
+        =================================== -->
 
         <div class="premium-stat-card products-card">
 
             <div class="stat-top">
 
                 <div class="stat-icon">
+
                     <i class="fa-solid fa-box-open"></i>
+
                 </div>
 
+
                 <span class="stat-badge">
+
                     Master
+
                 </span>
 
             </div>
 
+
             <div class="stat-content">
 
                 <span class="stat-label">
+
                     Total Products
+
                 </span>
 
+
                 <h2 id="totalProducts">
+
                     0
+
                 </h2>
 
+
                 <span class="stat-description">
+
                     Products in master list
+
                 </span>
 
             </div>
@@ -202,7 +392,10 @@
 
     <section class="dashboard-analytics">
 
-        <!-- SALES OVERVIEW -->
+
+        <!-- ==================================
+             SALES OVERVIEW
+        =================================== -->
 
         <div class="premium-panel sales-overview-panel">
 
@@ -211,18 +404,27 @@
                 <div>
 
                     <span class="panel-kicker">
+
                         ANALYTICS
+
                     </span>
 
+
                     <h3>
+
                         Sales Overview
+
                     </h3>
 
+
                     <p>
+
                         Monitor your sales performance
+
                     </p>
 
                 </div>
+
 
                 <div class="panel-header-icon">
 
@@ -231,6 +433,7 @@
                 </div>
 
             </div>
+
 
             <div class="chart-container">
 
@@ -243,7 +446,9 @@
         </div>
 
 
-        <!-- CATEGORY CHART -->
+        <!-- ==================================
+             CATEGORY CHART
+        =================================== -->
 
         <div class="premium-panel category-panel">
 
@@ -252,18 +457,27 @@
                 <div>
 
                     <span class="panel-kicker">
+
                         PERFORMANCE
+
                     </span>
 
+
                     <h3>
+
                         Sales by Category
+
                     </h3>
 
+
                     <p>
+
                         Category performance
+
                     </p>
 
                 </div>
+
 
                 <div class="panel-header-icon">
 
@@ -272,6 +486,7 @@
                 </div>
 
             </div>
+
 
             <div class="category-chart-container">
 
@@ -304,18 +519,27 @@
                 <div>
 
                     <span class="panel-kicker">
+
                         PRODUCTS
+
                     </span>
 
+
                     <h3>
+
                         Top Selling Products
+
                     </h3>
 
+
                     <p>
+
                         Best performing products
+
                     </p>
 
                 </div>
+
 
                 <div class="panel-header-icon">
 
@@ -335,20 +559,29 @@
                         <tr>
 
                             <th>
+
                                 Product
+
                             </th>
 
+
                             <th>
+
                                 Sold
+
                             </th>
 
+
                             <th>
+
                                 Sales
+
                             </th>
 
                         </tr>
 
                     </thead>
+
 
                     <tbody>
 
@@ -358,18 +591,25 @@
                                 colspan="3"
                                 class="empty-table">
 
+
                                 <div class="empty-icon">
 
                                     <i class="fa-solid fa-box-open"></i>
 
                                 </div>
 
+
                                 <strong>
+
                                     No Data
+
                                 </strong>
 
+
                                 <span>
+
                                     Product sales will appear here.
+
                                 </span>
 
                             </td>
@@ -396,18 +636,27 @@
                 <div>
 
                     <span class="panel-kicker">
+
                         ORDERS
+
                     </span>
 
+
                     <h3>
+
                         Recent Orders
+
                     </h3>
 
+
                     <p>
+
                         Latest restaurant transactions
+
                     </p>
 
                 </div>
+
 
                 <div class="panel-header-icon">
 
@@ -427,20 +676,29 @@
                         <tr>
 
                             <th>
+
                                 Order #
+
                             </th>
 
+
                             <th>
+
                                 Customer
+
                             </th>
 
+
                             <th>
+
                                 Total
+
                             </th>
 
                         </tr>
 
                     </thead>
+
 
                     <tbody>
 
@@ -450,18 +708,25 @@
                                 colspan="3"
                                 class="empty-table">
 
+
                                 <div class="empty-icon">
 
                                     <i class="fa-solid fa-receipt"></i>
 
                                 </div>
 
+
                                 <strong>
+
                                     No Recent Orders
+
                                 </strong>
 
+
                                 <span>
+
                                     New orders will appear here.
+
                                 </span>
 
                             </td>
@@ -485,16 +750,22 @@
 
     <section class="quick-actions">
 
+
         <div class="quick-actions-header">
 
             <div>
 
                 <span class="panel-kicker">
+
                     QUICK ACCESS
+
                 </span>
 
+
                 <h3>
+
                     Restaurant Operations
+
                 </h3>
 
             </div>
@@ -504,9 +775,15 @@
 
         <div class="quick-action-grid">
 
+
+            <!-- ==================================
+                 POS CASHIER
+            =================================== -->
+
             <button
                 class="quick-action"
                 onclick="window.location.href='pages/pos.html'">
+
 
                 <span class="quick-action-icon red">
 
@@ -514,26 +791,38 @@
 
                 </span>
 
+
                 <span>
 
                     <strong>
+
                         POS Cashier
+
                     </strong>
 
+
                     <small>
+
                         Create new orders
+
                     </small>
 
                 </span>
+
 
                 <i class="fa-solid fa-chevron-right"></i>
 
             </button>
 
 
+            <!-- ==================================
+                 PRODUCTS
+            =================================== -->
+
             <button
                 class="quick-action"
                 onclick="window.location.href='pages/products.html'">
+
 
                 <span class="quick-action-icon yellow">
 
@@ -541,26 +830,38 @@
 
                 </span>
 
+
                 <span>
 
                     <strong>
+
                         Products
+
                     </strong>
 
+
                     <small>
+
                         Manage products
+
                     </small>
 
                 </span>
+
 
                 <i class="fa-solid fa-chevron-right"></i>
 
             </button>
 
 
+            <!-- ==================================
+                 CATEGORIES
+            =================================== -->
+
             <button
                 class="quick-action"
                 onclick="window.location.href='pages/categories.html'">
+
 
                 <span class="quick-action-icon red">
 
@@ -568,26 +869,38 @@
 
                 </span>
 
+
                 <span>
 
                     <strong>
+
                         Categories
+
                     </strong>
 
+
                     <small>
+
                         Manage categories
+
                     </small>
 
                 </span>
+
 
                 <i class="fa-solid fa-chevron-right"></i>
 
             </button>
 
 
+            <!-- ==================================
+                 INVENTORY
+            =================================== -->
+
             <button
                 class="quick-action"
                 onclick="window.location.href='pages/inventory.html'">
+
 
                 <span class="quick-action-icon yellow">
 
@@ -595,17 +908,24 @@
 
                 </span>
 
+
                 <span>
 
                     <strong>
+
                         Inventory
+
                     </strong>
 
+
                     <small>
+
                         Monitor stock
+
                     </small>
 
                 </span>
+
 
                 <i class="fa-solid fa-chevron-right"></i>
 
